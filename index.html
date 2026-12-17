@@ -1,0 +1,2758 @@
+<!doctype html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Qs. Creator</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #1e130b;
+    }
+
+    /* ===================== POZADÍ: DÍLNA ===================== */
+    #dilna {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* světlo lamp lehce bliká */
+    .svetlo { animation: blikani 6s infinite; }
+    .svetlo.druha { animation-delay: -2.5s; }
+    @keyframes blikani {
+      0%, 100% { opacity: 1; }
+      47% { opacity: 1; }
+      48% { opacity: .82; }
+      49% { opacity: 1; }
+      50% { opacity: .9; }
+      51% { opacity: 1; }
+    }
+
+    /* ===================== MENU ===================== */
+    #menu {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: clamp(40px, 9vh, 110px);
+      gap: clamp(28px, 6vh, 60px);
+    }
+
+    /* dřevěná cedule s nadpisem, visí na dvou řetězech */
+    .cedule {
+      position: relative;
+      padding: clamp(14px, 2.5vh, 26px) clamp(30px, 5vw, 70px);
+      border-radius: 14px;
+      background:
+        repeating-linear-gradient(0deg, rgba(0,0,0,.08) 0 2px, transparent 2px 9px),
+        linear-gradient(180deg, #c48a4f, #9a6435);
+      border: 6px solid #5c3a1c;
+      box-shadow: 0 18px 40px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,255,255,.25);
+      animation: houpani 5s ease-in-out infinite;
+      transform-origin: 50% -200px;
+    }
+    .cedule::before, .cedule::after {
+      content: "";
+      position: absolute;
+      bottom: 100%;
+      width: 6px;
+      height: 200px;
+      background: repeating-linear-gradient(180deg, #9aa3ab 0 8px, #5d656c 8px 12px);
+    }
+    .cedule::before { left: 18%; }
+    .cedule::after { right: 18%; }
+    @keyframes houpani {
+      0%, 100% { transform: rotate(-1deg); }
+      50% { transform: rotate(1deg); }
+    }
+
+    h1 {
+      font-family: "Arial Black", "Segoe UI Black", Impact, sans-serif;
+      font-size: clamp(44px, 9vw, 120px);
+      line-height: 1;
+      letter-spacing: .02em;
+      color: #ffd166;
+      -webkit-text-stroke: 2px #3b2210;
+      text-shadow: 0 4px 0 #3b2210, 0 8px 18px rgba(0,0,0,.5);
+      white-space: nowrap;
+    }
+
+    .tlacitka {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .tlacitko {
+      font: inherit;
+      font-weight: 800;
+      font-size: clamp(20px, 2.6vw, 28px);
+      letter-spacing: .04em;
+      color: #2b1a0c;
+      min-width: min(320px, 80vw);
+      padding: 14px 28px;
+      border-radius: 10px;
+      border: 4px solid #3b2210;
+      background: linear-gradient(180deg, #f5c66b, #d99a3c);
+      box-shadow: 0 6px 0 #3b2210, 0 12px 24px rgba(0,0,0,.45);
+      cursor: pointer;
+      transition: transform .08s, box-shadow .08s, filter .15s;
+    }
+    .tlacitko:hover { filter: brightness(1.08); }
+    .tlacitko:active {
+      transform: translateY(5px);
+      box-shadow: 0 1px 0 #3b2210, 0 6px 14px rgba(0,0,0,.45);
+    }
+    /* zamčené tlačítko (např. „Dále“ bez vyplněného jména) */
+    .tlacitko:disabled {
+      cursor: not-allowed;
+      filter: grayscale(.85) brightness(.75);
+      transform: none;
+      box-shadow: 0 6px 0 #3b2210, 0 12px 24px rgba(0,0,0,.45);
+    }
+
+    /* ===================== JINÝ SVĚT (po „Create new“) ===================== */
+    #svet {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #svet[hidden] { display: none; }
+    #svet .tabulka {
+      transform: none;
+      animation: vyjeti .45s cubic-bezier(.2, 1.4, .4, 1) .35s both;
+    }
+    @keyframes vyjeti {
+      from { transform: translateY(60px) scale(.9); opacity: 0; }
+      to { transform: none; opacity: 1; }
+    }
+
+    /* ===================== TVORBA (po „Vytvořit“) ===================== */
+    #tvorba {
+      position: fixed;
+      inset: 0;
+      background: #2a1145;
+    }
+    #tvorba[hidden] { display: none; }
+    .panel-ikony[hidden], .editor-4[hidden] { display: none; }
+
+    /* ----- editor „4 otázky“: nahoře otázka, pod ní 4 barevné odpovědi ----- */
+    .editor-4 {
+      --lista: 116px;   /* výška lišty dole */
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      gap: clamp(14px, 3vh, 32px);
+      padding: clamp(14px, 4vh, 48px) clamp(14px, 4vw, 64px);
+      padding-bottom: calc(var(--lista) + clamp(14px, 3vh, 32px));
+      animation: vyjeti .4s cubic-bezier(.2, 1.2, .4, 1) both;
+    }
+    .editor-otazka {
+      font: inherit;
+      font-weight: 800;
+      font-size: clamp(22px, 4vh, 40px);
+      text-align: center;
+      color: #2b1a0c;
+      background: #fff;
+      border: 4px solid #6c4ab6;
+      border-radius: 16px;
+      padding: clamp(12px, 3vh, 28px);
+      resize: none;
+      outline: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+    .editor-otazka:focus { border-color: #b69cff; }
+    .editor-odpovedi {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-rows: repeat(2, minmax(0, 1fr));
+      gap: clamp(10px, 2vw, 24px);
+    }
+    /* pravda nebo lež: jen 2 odpovědi vedle sebe */
+    .editor-odpovedi.pocet-2 { grid-template-rows: minmax(0, 1fr); }
+    /* otázkový text: jedno pole na odpověď přes celou šířku */
+    .editor-odpovedi.pocet-1 {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: clamp(110px, 24vh, 220px);
+      align-content: start;
+    }
+    /* skládačka: 4 obdélníčky se slovy nad sebou */
+    .editor-odpovedi.pod-sebou {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: repeat(4, minmax(0, 1fr));
+      gap: clamp(8px, 1.6vh, 16px);
+    }
+    /* text: místo odpovědí jedno velké pole na poznámku */
+    .editor-odpovedi.s-poznamkou { display: flex; }
+    .poznamka {
+      flex: 1;
+      font: inherit;
+      font-size: clamp(18px, 3vh, 28px);
+      line-height: 1.4;
+      color: #2b1a0c;
+      background: #fff;
+      border: 4px solid #6c4ab6;
+      border-radius: 16px;
+      padding: clamp(14px, 3vh, 28px);
+      resize: none;
+      outline: none;
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+    .poznamka:focus { border-color: #b69cff; }
+    .odpoved {
+      font: inherit;
+      font-weight: 800;
+      font-size: clamp(20px, 3.4vh, 34px);
+      text-align: center;
+      color: #fff;
+      text-shadow: 0 2px 3px rgba(0,0,0,.35);   /* aby byl bílý text čitelný i na žluté */
+      border: 4px solid rgba(0,0,0,.25);
+      border-radius: 16px;
+      padding: 0 20px;
+      outline: none;
+      min-width: 0;
+      box-shadow: 0 8px 0 rgba(0,0,0,.3);
+    }
+    .odpoved::placeholder { color: rgba(255,255,255,.7); }
+    .odpoved[readonly] { cursor: default; caret-color: transparent; }
+    .odpoved[readonly]:focus { border-color: rgba(0,0,0,.25); }
+    .odpoved:focus { border-color: #fff; }
+    .odpoved.modra   { background: #3a86ff; }
+    .odpoved.zelena  { background: #38b000; }
+    .odpoved.zluta   { background: #ffbe0b; }
+    .odpoved.cervena { background: #ef233c; }
+    .odpoved.fialova { background: #9b5de5; }
+
+    .bunka {
+      position: relative;
+      display: flex;
+      min-width: 0;
+      min-height: 0;
+    }
+    .bunka .odpoved { flex: 1; padding: 0 70px; }
+
+    /* kolečko na označení správné odpovědi; po označení zelená fajfka */
+    .fajfka {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 3px solid rgba(255,255,255,.85);
+      background: rgba(0,0,0,.15);
+      color: transparent;
+      font: inherit;
+      font-size: 26px;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+      transition: transform .1s;
+    }
+    .fajfka:hover { transform: scale(1.08); }
+    .fajfka.zapnuta {
+      background: #2ecc40;
+      border-color: #fff;
+      color: #fff;
+      box-shadow: 0 3px 10px rgba(0,0,0,.35);
+    }
+
+    /* ----- lišta dole s náhledem otázky ----- */
+    .lista {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: var(--lista);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 0 clamp(14px, 4vw, 64px);
+      padding-right: calc(clamp(14px, 4vw, 64px) + 190px);   /* vpravo je tlačítko Uložit */
+      background: #1d0b33;
+      border-top: 4px solid #6c4ab6;
+    }
+    .nahledy {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      min-width: 0;
+      overflow-x: auto;
+      padding: 6px 4px;
+    }
+    /* zmenšený obrázek otázky v malé kostičce (16:9) */
+    .nahled {
+      width: 144px;
+      height: 81px;
+      flex: none;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 8px;
+      background: #2a1145;
+      border: 3px solid #6c4ab6;
+      overflow: hidden;
+      font: inherit;
+      cursor: pointer;
+    }
+    .nahled:hover { border-color: #9b7fe6; }
+    /* označená kostička (kliknutím v liště) – Backspace ji smaže */
+    .nahled.vybrany.oznaceny {
+      border-color: #fff;
+      box-shadow: 0 0 0 3px #b69cff, 0 0 18px rgba(182,156,255,.8);
+    }
+    .nahled.vybrany { border-color: #b69cff; box-shadow: 0 0 0 3px rgba(182,156,255,.35); }
+    .nahled-otazka {
+      height: 16px;
+      flex: none;
+      border-radius: 3px;
+      background: #fff;
+      color: #2b1a0c;
+      font-size: 7px;
+      font-weight: 800;
+      line-height: 16px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      padding: 0 3px;
+    }
+    .nahled-odpovedi {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 3px;
+      min-height: 0;
+    }
+    .nahled-odpovedi div {
+      border-radius: 3px;
+      color: #fff;
+      font-size: 6px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 0 2px;
+    }
+    .nahled-odpovedi .modra   { background: #3a86ff; }
+    .nahled-odpovedi .zelena  { background: #38b000; }
+    .nahled-odpovedi .zluta   { background: #ffbe0b; }
+    .nahled-odpovedi .cervena { background: #ef233c; }
+    .nahled-odpovedi.pocet-2 { grid-template-rows: 1fr; }
+    .nahled-odpovedi.pocet-1 { grid-template-columns: 1fr; grid-template-rows: 22px; align-content: start; }
+    .nahled-odpovedi .fialova { background: #9b5de5; }
+    .nahled-odpovedi.pocet-0 { display: flex; }
+    .nahled-odpovedi.pod-sebou { grid-template-columns: 1fr; grid-template-rows: repeat(4, 1fr); gap: 2px; }
+    .nahled-odpovedi .nahled-poznamka {
+      flex: 1;
+      display: block;
+      background: #fff;
+      color: #2b1a0c;
+      font-size: 5px;
+      font-weight: 400;
+      line-height: 1.3;
+      text-align: left;
+      white-space: normal;
+      padding: 2px 3px;
+    }
+    .nahled-odpovedi div { position: relative; }
+    /* malá zelená tečka s fajfkou u správné odpovědi v náhledu */
+    .nahled-odpovedi .spravna::after {
+      content: "✓";
+      position: absolute;
+      top: 1px;
+      right: 1px;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #2ecc40;
+      color: #fff;
+      font-size: 7px;
+      line-height: 9px;
+      text-align: center;
+    }
+
+    /* světle modré tlačítko s pluskem */
+    /* nastavení času otázky (v liště, vpravo před Uložit) */
+    .cas-nastaveni {
+      margin-left: auto;
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 20px;
+    }
+    .cas-nastaveni select {
+      font: inherit;
+      font-size: 20px;
+      font-weight: 800;
+      color: #2b1a0c;
+      background: #fff;
+      border: 3px solid #6c4ab6;
+      border-radius: 10px;
+      padding: 10px 12px;
+      cursor: pointer;
+      outline: none;
+    }
+    .cas-nastaveni select:focus { border-color: #b69cff; }
+
+    .plus {
+      width: 81px;
+      height: 81px;
+      flex: none;
+      border-radius: 12px;
+      border: 3px solid #5aa9e6;
+      background: #9fd3ff;
+      color: #12355b;
+      font: inherit;
+      font-size: 52px;
+      font-weight: 800;
+      line-height: 1;
+      cursor: pointer;
+      transition: transform .1s, filter .15s;
+    }
+    .plus:hover { filter: brightness(1.06); transform: translateY(-3px); }
+
+    /* tabulka s ikonkami vyjede zespodu a zakryje celou stránku: 4 ikonky do čtverce 2×2, pátá uprostřed pod nimi
+       (mřížka má 4 sloupce, každá ikonka zabere 2, pátá je posunutá o jeden -> je přesně uprostřed) */
+    .panel-ikony {
+      position: absolute;
+      inset: 0;
+      z-index: 2;   /* po kliknutí na plusko je přes editor */
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      grid-template-rows: repeat(3, minmax(0, 1fr));
+      gap: clamp(10px, 2vw, 28px);
+      padding: clamp(10px, 2vw, 28px);
+      padding-top: 72px;       /* nahoře místo pro křížek */
+      padding-bottom: 120px;   /* dole místo pro tlačítko Uložit */
+      background: #3d2366;
+      animation: vyjetiZespodu .5s cubic-bezier(.2, 1.1, .4, 1) .35s both;
+    }
+    @keyframes vyjetiZespodu {
+      from { transform: translateY(100%); }
+      to { transform: none; }
+    }
+    .ikona {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: clamp(8px, 2vh, 20px);
+      min-width: 0;
+      min-height: 0;
+      font: inherit;
+      color: #fff;
+      border-radius: 18px;
+      border: 4px solid #6c4ab6;
+      background: #24103f;
+      cursor: pointer;
+      transition: transform .1s, border-color .15s, background .15s;
+    }
+    .panel-ikony .ikona { grid-column: span 2; }
+    .panel-ikony .ikona:last-child { grid-column: 2 / span 2; }   /* pátá ikonka uprostřed */
+    .ikona svg { display: block; width: min(15vh, 22vw); height: auto; }
+    .ikona span {
+      font-weight: 800;
+      font-size: clamp(18px, 3.2vh, 32px);
+      letter-spacing: .02em;
+    }
+    .ikona:hover { transform: translateY(-6px); border-color: #b69cff; background: #2d1550; }
+
+    /* ===================== HRA (po „Zahrát si“) ===================== */
+    #hra {
+      position: fixed;
+      inset: 0;
+      background: #2a1145;
+    }
+    #hra[hidden] { display: none; }
+    .hra-plocha {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(190px, 18vw, 260px);   /* vpravo hráči */
+      grid-template-rows: auto auto minmax(0, 1fr);
+      column-gap: clamp(14px, 2vw, 28px);
+      row-gap: clamp(14px, 3vh, 32px);
+      padding: clamp(14px, 4vh, 48px) clamp(14px, 4vw, 64px);
+      animation: vyjeti .4s cubic-bezier(.2, 1.2, .4, 1) both;
+    }
+    .hra-plocha .hra-otazka { grid-column: 1; grid-row: 1; }
+    .hra-plocha .casomira   { grid-column: 1; grid-row: 2; }
+    .hra-plocha #hra-odpovedi { grid-column: 1; grid-row: 3; }
+
+    /* ----- hráči a body ----- */
+    .hraci {
+      grid-column: 2;
+      grid-row: 1 / span 3;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px;
+      border-radius: 16px;
+      background: #1d0b33;
+      border: 4px solid #6c4ab6;
+      overflow-y: auto;
+      align-self: start;
+    }
+    .hrac {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 10px 6px 6px;
+      border-radius: 12px;
+      background: #2d1550;
+      color: #fff;
+    }
+    .hrac.ja { background: #4b2a86; box-shadow: 0 0 0 3px #ffd166; }
+    .hrac-avatar {
+      flex: none;
+      width: 44px;
+      height: 54px;
+      border-radius: 8px;
+      background: #fdf3e1;
+      overflow: hidden;
+    }
+    .hrac-avatar svg { display: block; width: 100%; height: 100%; }
+    .hrac-jmeno {
+      flex: 1;
+      min-width: 0;
+      font-weight: 800;
+      font-size: 17px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .hrac-body { font-weight: 900; font-size: 20px; color: #ffd166; }
+    /* bublina +100 / −25 u hráče */
+    .bublina {
+      position: absolute;
+      right: 64px;
+      top: 50%;
+      margin-top: -12px;
+      z-index: 1;
+      padding: 2px 8px;
+      border-radius: 10px;
+      font-weight: 900;
+      font-size: 16px;
+      line-height: 1.2;
+      white-space: nowrap;
+      color: #fff;
+      pointer-events: none;
+      animation: bublina 1.4s ease-out forwards;
+    }
+    .bublina.kladna  { background: #2ecc40; }
+    .bublina.zaporna { background: #e03131; }
+    @keyframes bublina {
+      0%   { transform: translateX(10px) scale(.6); opacity: 0; }
+      15%  { transform: none; opacity: 1; }
+      75%  { transform: none; opacity: 1; }
+      100% { transform: translateY(-14px); opacity: 0; }
+    }
+    /* otázka: stejně jako v editoru, jen se do ní nepíše */
+    .hra-otazka {
+      font-weight: 800;
+      font-size: clamp(24px, 4.4vh, 44px);
+      text-align: center;
+      color: #2b1a0c;
+      background: #fff;
+      border: 4px solid #6c4ab6;
+      border-radius: 16px;
+      padding: clamp(16px, 4vh, 36px);
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+      overflow-wrap: anywhere;
+    }
+    /* ----- odpočet ve hře ----- */
+    .casomira {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .casomira[hidden] { display: none; }
+    .casomira-cislo {
+      flex: none;
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      background: #6c4ab6;
+      border: 3px solid #b69cff;
+      color: #fff;
+      font-size: 26px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .casomira-draha {
+      position: relative;
+      flex: 1;
+      height: 24px;
+      border-radius: 12px;
+      background: rgba(255,255,255,.15);
+      overflow: hidden;
+    }
+    .casomira-plneni {
+      height: 100%;
+      width: 100%;
+      border-radius: 12px;
+      background: #b69cff;
+    }
+    .casomira-text {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 20px;
+    }
+    /* posledních 5 sekund je odpočet červený */
+    .casomira.malo .casomira-cislo { background: #e03131; border-color: #ff8787; }
+    .casomira.malo .casomira-plneni { background: #ff6b6b; }
+    /* čas vypršel */
+    .casomira.vyprselo .casomira-draha { height: 40px; background: #e03131; }
+
+    /* odpovědi ve hře jsou tlačítka */
+    button.odpoved { position: relative; cursor: pointer; transition: transform .1s, filter .15s, opacity .25s; overflow-wrap: anywhere; }
+    button.odpoved:hover { filter: brightness(1.08); transform: translateY(-3px); }
+    button.odpoved.ztlumena { opacity: .3; }
+    /* fajfka / křížek po kliknutí na odpověď */
+    .odznak {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-size: 30px;
+      font-weight: 900;
+      text-shadow: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,.35);
+      animation: naskoc .3s cubic-bezier(.2, 1.6, .4, 1);
+      pointer-events: none;
+    }
+    .odznak.ano { background: #2ecc40; }
+    .odznak.ne  { background: #e03131; }
+    @keyframes naskoc { from { transform: scale(0); } to { transform: scale(1); } }
+    /* špatná odpověď se zatřese */
+    .tres { animation: tres .45s ease-in-out; }
+    @keyframes tres {
+      0%, 100% { transform: translateX(0); }
+      15% { transform: translateX(-14px) rotate(-1deg); }
+      35% { transform: translateX(12px) rotate(1deg); }
+      55% { transform: translateX(-9px); }
+      75% { transform: translateX(6px); }
+    }
+    /* skládačka ve hře: dílky se slovy nad sebou, přetahují se myší / prstem, pod nimi „Hotovo“ */
+    #hra-odpovedi.skladacka-hra { display: flex; flex-direction: column; gap: 16px; }
+    .skladacka-dilky {
+      position: relative;   /* kvůli offsetTop dílků */
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: clamp(8px, 1.6vh, 16px);
+    }
+    .dilek {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+      overflow-wrap: anywhere;
+    }
+    .dilek:hover { filter: brightness(1.08); }
+    .dilek.tazeny { cursor: grabbing; z-index: 1; filter: brightness(1.12); box-shadow: 0 16px 28px rgba(0,0,0,.45); }
+    .dilek.ztlumena { opacity: .3; }
+    #hra-odpovedi.s-poznamkou { flex-direction: column; align-items: stretch; gap: 16px; }
+    .hra-dale { align-self: flex-end; min-width: 200px; }
+    #hra-odpovedi.pocet-1 .hra-dale { justify-self: end; align-self: start; }   /* otázkový text: Hotovo vpravo pod polem */
+    #hra-odpovedi.hra-konec { display: flex; flex-direction: column; align-items: center; gap: clamp(14px, 3vh, 28px); overflow-y: auto; }
+
+    /* ----- tlačítko hudby: vlevo nahoře, v menu a ve hře (vypíná jen hudbu, zvuky tlačítek hrají dál) ----- */
+    .zvuk-tlacitko {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      z-index: 4;
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border-radius: 50%;
+      border: 3px solid #b69cff;
+      background: #3d2366;
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0,0,0,.35);
+      transition: transform .1s, filter .15s;
+    }
+    .zvuk-tlacitko:hover { filter: brightness(1.2); transform: scale(1.08); }
+    .zvuk-tlacitko.vypnuto { border-color: #8a7aa8; background: #2a1a40; }
+    .zvuk-tlacitko.vypnuto::after {   /* přeškrtnutá nota */
+      content: "";
+      position: absolute;
+      width: 26px;
+      height: 3px;
+      border-radius: 2px;
+      background: #ff6b6b;
+      transform: rotate(-45deg);
+    }
+    .zvuk-tlacitko[hidden] { display: none; }
+
+    /* ----- konfety na konci hry (přes celou obrazovku, nejde do nich klikat) ----- */
+    #konfety { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; }
+
+    /* ----- žebříček na konci hry ----- */
+    .hra-plocha.konec { grid-template-columns: minmax(0, 1fr); }
+    .hra-plocha.konec .hraci { display: none; }   /* pořadí je teď velké uprostřed */
+    .zebricek {
+      width: min(680px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: clamp(6px, 1.2vh, 10px);
+      padding: clamp(10px, 2vh, 22px);
+      border-radius: 18px;
+      background: #1d0b33;
+      border: 4px solid #6c4ab6;
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+    .zebricek-vitez {
+      text-align: center;
+      color: #ffd166;
+      font-weight: 900;
+      font-size: clamp(22px, 4vh, 36px);
+      margin-bottom: 4px;
+    }
+    .zebricek-radek {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: clamp(4px, .8vh, 8px) 18px clamp(4px, .8vh, 8px) 10px;
+      border-radius: 14px;
+      background: #2d1550;
+      color: #fff;
+      animation: vyjeti .45s cubic-bezier(.2, 1.2, .4, 1) both;
+    }
+    .zebricek-radek.misto-1 { background: linear-gradient(90deg, #c9952a, #ffd166); color: #2b1a0c; }
+    .zebricek-radek.misto-2 { background: linear-gradient(90deg, #8d99ae, #d9dee5); color: #2b1a0c; }
+    .zebricek-radek.misto-3 { background: linear-gradient(90deg, #a0582d, #e0a46b); color: #2b1a0c; }
+    .zebricek-radek.ja { box-shadow: 0 0 0 4px #fff; }
+    .zebricek-misto { flex: none; width: 52px; text-align: center; font-size: clamp(24px, 4vh, 34px); font-weight: 900; }
+    /* velikost podle výšky okna, aby se žebříček i „Do menu“ vešly i na menší obrazovku */
+    .zebricek-radek .hrac-avatar { height: clamp(40px, 7vh, 64px); width: auto; aspect-ratio: 52 / 64; }
+    .zebricek-radek.misto-1 .hrac-avatar { height: clamp(46px, 8.5vh, 76px); }
+    .zebricek-jmeno {
+      flex: 1;
+      min-width: 0;
+      font-weight: 800;
+      font-size: clamp(20px, 3vh, 28px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .zebricek-body { font-weight: 900; font-size: clamp(20px, 3vh, 28px); }
+    .hra-poznamka {
+      flex: 1;
+      font-size: clamp(18px, 3vh, 28px);
+      line-height: 1.4;
+      color: #2b1a0c;
+      background: #fff;
+      border: 4px solid #6c4ab6;
+      border-radius: 16px;
+      padding: clamp(14px, 3vh, 28px);
+      white-space: pre-wrap;
+      overflow-y: auto;
+      box-shadow: 0 10px 30px rgba(0,0,0,.4);
+    }
+
+    /* ----- tlačítko Uložit: celou dobu vpravo dole, nad vším ----- */
+    .ulozit {
+      position: absolute;
+      right: clamp(14px, 4vw, 64px);
+      bottom: 18px;
+      z-index: 3;
+      height: 81px;
+      padding: 0 34px;
+      border-radius: 12px;
+      border: 3px solid #2f9e44;
+      background: #69db7c;
+      color: #0b3d17;
+      font: inherit;
+      font-size: 26px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #2f9e44;
+      transition: transform .08s, box-shadow .08s, filter .15s;
+    }
+    .ulozit:hover { filter: brightness(1.06); }
+    .ulozit:active { transform: translateY(4px); box-shadow: 0 2px 0 #2f9e44; }
+
+    /* přechod mezi světy: zábleskem do bíla */
+    #prechod {
+      position: fixed;
+      inset: 0;
+      z-index: 6;   /* bílý záblesk přes všechno, i přes tlačítko zvuku */
+      background: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .45s;
+    }
+    #prechod.aktivni { opacity: 1; pointer-events: auto; }
+
+    /* ===================== TABULKA: MOJE PROJEKTY ===================== */
+    .seznam-projektu {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 16px;
+      max-height: 62vh;
+      overflow-y: auto;
+      padding: 4px;
+    }
+    .projekt {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 4px solid #3b2210;
+      background: linear-gradient(180deg, #fdf3e1, #ecd3a8);
+      color: #2b1a0c;
+      min-width: 0;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: transform .12s, box-shadow .12s;
+    }
+    .projekt:hover { transform: translateY(-4px); box-shadow: 0 0 0 4px #ffd166; }
+    .projekt .nahled { cursor: pointer; }
+    /* mini tabulka „Zahrát si / Upravit / Smazat“ */
+    .tabulka.mala { width: min(360px, 90vw); }
+    .tabulka.mala .tlacitko { font-size: clamp(18px, 2.2vw, 24px); white-space: nowrap; padding: 14px 12px; }
+    .tlacitko.cervene {
+      background: linear-gradient(180deg, #f07167, #c0392b);
+      color: #fff;
+      text-shadow: 0 2px 0 rgba(0,0,0,.25);
+    }
+    .projekt .nahled {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 16 / 9;
+    }
+    .projekt .nahled:hover { border-color: #6c4ab6; }
+    .projekt-nazev {
+      font-weight: 800;
+      font-size: 20px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .projekt-info { font-size: 14px; opacity: .75; }
+    .prazdny-seznam {
+      grid-column: 1 / -1;
+      text-align: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: #2b1a0c;
+      padding: 30px 10px;
+    }
+
+    /* ===================== TABULKA: POSTAVA (jméno) ===================== */
+    .zatemneni {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 5, 0, .6);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .25s;
+    }
+    .zatemneni.otevreno {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .tabulka {
+      position: relative;
+      width: min(480px, 90vw);
+      padding: 36px 32px 30px;
+      border-radius: 16px;
+      background:
+        repeating-linear-gradient(0deg, rgba(0,0,0,.07) 0 2px, transparent 2px 9px),
+        linear-gradient(180deg, #c48a4f, #9a6435);
+      border: 6px solid #5c3a1c;
+      box-shadow: 0 24px 60px rgba(0,0,0,.7), inset 0 2px 0 rgba(255,255,255,.25);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      transform: translateY(60px) scale(.9);
+      transition: transform .3s cubic-bezier(.2, 1.4, .4, 1);
+    }
+    .zatemneni.otevreno .tabulka { transform: none; }
+
+    .tabulka h2 {
+      font-family: "Arial Black", "Segoe UI Black", Impact, sans-serif;
+      font-size: clamp(22px, 3vw, 30px);
+      color: #ffd166;
+      -webkit-text-stroke: 1px #3b2210;
+      text-shadow: 0 3px 0 #3b2210;
+      text-align: center;
+      padding: 0 30px;
+    }
+
+    .tabulka input {
+      font: inherit;
+      font-size: 22px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 4px solid #3b2210;
+      background: #fdf3e1;
+      color: #2b1a0c;
+      outline: none;
+    }
+    .tabulka input:focus { border-color: #f2a33a; }
+
+    .tabulka .tlacitko { min-width: 0; }
+
+    /* kroky tabulky: 1. jméno, 2. výběr postavy */
+    .krok {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .krok[hidden] { display: none; }
+    .tabulka.siroka { width: min(820px, 94vw); }
+
+    .postavy {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+    }
+    .postava {
+      padding: 10px 6px 4px;
+      border-radius: 12px;
+      border: 4px solid #3b2210;
+      background: linear-gradient(180deg, #fdf3e1, #ecd3a8);
+      cursor: pointer;
+      transition: transform .12s, box-shadow .12s;
+    }
+    .postava svg { display: block; width: 100%; height: auto; }
+    .postava:hover { transform: translateY(-4px); }
+    .postava.vybrana {
+      border-color: #f2a33a;
+      box-shadow: 0 0 0 4px #ffd166, 0 0 26px rgba(255, 209, 102, .8);
+      transform: translateY(-4px);
+    }
+
+    .krizek {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      border: 3px solid #3b2210;
+      background: #c0392b;
+      color: #fff;
+      font-size: 22px;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+    }
+    /* křížek při tvorbě: vpravo nahoře nad vším (i nad výběrem typů) */
+    .krizek-tvorba {
+      z-index: 3;
+      top: 14px;
+      right: 14px;
+      width: 44px;
+      height: 44px;
+      border-color: #1d0b33;
+    }
+    .krizek:hover { filter: brightness(1.15); }
+  </style>
+</head>
+<body>
+
+  <!-- ===================== POZADÍ: DÍLNA (kreslená v SVG) ===================== -->
+  <svg id="dilna" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <!-- prkenná stěna, dvě prkna různého odstínu -->
+      <pattern id="prkna" width="240" height="900" patternUnits="userSpaceOnUse">
+        <rect width="120" height="900" fill="#6e4528"/>
+        <rect x="120" width="120" height="900" fill="#623c22"/>
+        <rect x="117" width="3" height="900" fill="#2e1b0d"/>
+        <rect x="237" width="3" height="900" fill="#2e1b0d"/>
+        <path d="M30 0 C40 200 20 400 35 900 M80 0 C70 300 90 600 75 900 M160 0 C170 250 150 500 165 900 M200 0 C195 300 210 650 198 900"
+              stroke="#3e2512" stroke-width="2" fill="none" opacity=".35"/>
+        <circle cx="60" cy="40" r="4" fill="#2e1b0d"/>
+        <circle cx="180" cy="40" r="4" fill="#2e1b0d"/>
+        <circle cx="60" cy="740" r="4" fill="#2e1b0d"/>
+        <circle cx="180" cy="740" r="4" fill="#2e1b0d"/>
+      </pattern>
+
+      <!-- děrovaná deska na nářadí -->
+      <pattern id="dirky" width="30" height="30" patternUnits="userSpaceOnUse">
+        <circle cx="15" cy="15" r="3.2" fill="#6b4a22"/>
+      </pattern>
+
+      <linearGradient id="podlaha" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#4a4743"/>
+        <stop offset="1" stop-color="#2a2826"/>
+      </linearGradient>
+
+      <linearGradient id="deska" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#c58c52"/>
+        <stop offset="1" stop-color="#a06a38"/>
+      </linearGradient>
+
+      <radialGradient id="zare" cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0" stop-color="#ffe9a8" stop-opacity=".55"/>
+        <stop offset=".5" stop-color="#ffcf70" stop-opacity=".18"/>
+        <stop offset="1" stop-color="#ffcf70" stop-opacity="0"/>
+      </radialGradient>
+
+      <radialGradient id="vineta" cx="0.5" cy="0.45" r="0.75">
+        <stop offset=".45" stop-color="#000" stop-opacity="0"/>
+        <stop offset="1" stop-color="#000" stop-opacity=".7"/>
+      </radialGradient>
+    </defs>
+
+    <!-- stěna a podlaha -->
+    <rect width="1600" height="790" fill="url(#prkna)"/>
+    <rect y="780" width="1600" height="120" fill="url(#podlaha)"/>
+    <rect y="776" width="1600" height="8" fill="#1f140b"/>
+
+    <!-- ===== děrovaná deska s nářadím (vlevo) ===== -->
+    <rect x="90" y="190" width="470" height="370" rx="6" fill="#c49a5c" stroke="#7a5a30" stroke-width="8"/>
+    <rect x="94" y="194" width="462" height="362" fill="url(#dirky)"/>
+
+    <!-- kladivo -->
+    <rect x="166" y="250" width="18" height="200" rx="7" fill="#a0522d"/>
+    <rect x="166" y="400" width="18" height="50" rx="7" fill="#3a3a3a"/>
+    <path d="M130 228 h85 v36 h-85 z" fill="#8e9aa6"/>
+    <path d="M130 228 q-22 6 -26 30 q14 -10 26 -6 z" fill="#7b8691"/>
+
+    <!-- metr (svinovací) -->
+    <circle cx="175" cy="505" r="32" fill="#f2c230" stroke="#3a3a3a" stroke-width="5"/>
+    <circle cx="175" cy="505" r="10" fill="#3a3a3a"/>
+
+    <!-- klíč -->
+    <rect x="261" y="250" width="18" height="200" rx="9" fill="#b8c2cc"/>
+    <circle cx="270" cy="245" r="28" fill="#b8c2cc"/>
+    <rect x="260" y="212" width="20" height="30" fill="#c49a5c"/>
+    <circle cx="270" cy="455" r="22" fill="#b8c2cc"/>
+    <circle cx="270" cy="455" r="10" fill="#c49a5c"/>
+
+    <!-- šroubováky -->
+    <rect x="345" y="230" width="26" height="72" rx="9" fill="#e63946"/>
+    <rect x="355" y="302" width="6" height="120" fill="#cfd6dc"/>
+    <rect x="395" y="230" width="26" height="72" rx="9" fill="#f4a261"/>
+    <rect x="405" y="302" width="6" height="100" fill="#cfd6dc"/>
+
+    <!-- pilka -->
+    <rect x="452" y="228" width="80" height="62" rx="16" fill="#8b5a2b"/>
+    <rect x="474" y="244" width="36" height="28" rx="10" fill="#c49a5c"/>
+    <path d="M462 290 h65 l-12 250 h-40 z" fill="#cfd6dc"/>
+    <path d="M527 290 l-12 250 l-6 -10 l7 -12 l-7 -12 l7 -12 l-6 -12 l7 -12 l-6 -12 l7 -12 l-6 -12 l7 -12 l-6 -12 l7 -12 l-6 -12 l7 -12 l-6 -12 l7 -12 l-6 -12 l7 -12 l-6 -12 l7 -12 l-6 -12 l6 -10 z" fill="#aab3bb"/>
+
+    <!-- ===== police (vpravo) ===== -->
+    <!-- horní police -->
+    <rect x="1080" y="300" width="440" height="16" fill="#7a4f2a"/>
+    <path d="M1110 316 v40 l40 -40 z M1470 316 v40 l-40 -40 z" fill="#4b4f54"/>
+    <!-- plechovky s barvou -->
+    <rect x="1100" y="236" width="62" height="64" fill="#2a9d8f"/>
+    <ellipse cx="1131" cy="236" rx="31" ry="7" fill="#5cc2b5"/>
+    <rect x="1100" y="258" width="62" height="16" fill="#f1faee" opacity=".85"/>
+    <rect x="1172" y="250" width="56" height="50" fill="#e76f51"/>
+    <ellipse cx="1200" cy="250" rx="28" ry="6" fill="#f2997f"/>
+    <path d="M1180 250 q-6 18 4 30 q10 -12 6 -30 z" fill="#c4553a"/>
+    <!-- krabice -->
+    <rect x="1245" y="226" width="120" height="74" fill="#c8a06a" stroke="#8d6c3f" stroke-width="3"/>
+    <rect x="1298" y="226" width="14" height="74" fill="#e3c48c"/>
+    <!-- sklenice se šroubky -->
+    <rect x="1385" y="250" width="44" height="50" rx="6" fill="#bfe3ee" opacity=".55" stroke="#e8f6fa" stroke-width="2"/>
+    <rect x="1383" y="242" width="48" height="10" rx="3" fill="#6c757d"/>
+    <circle cx="1398" cy="288" r="4" fill="#8a8f94"/><circle cx="1410" cy="292" r="4" fill="#8a8f94"/>
+    <circle cx="1418" cy="285" r="4" fill="#8a8f94"/><circle cx="1404" cy="280" r="4" fill="#8a8f94"/>
+    <rect x="1440" y="256" width="40" height="44" rx="6" fill="#bfe3ee" opacity=".55" stroke="#e8f6fa" stroke-width="2"/>
+    <rect x="1438" y="248" width="44" height="10" rx="3" fill="#6c757d"/>
+    <circle cx="1452" cy="290" r="4" fill="#c9a227"/><circle cx="1466" cy="286" r="4" fill="#c9a227"/>
+    <circle cx="1460" cy="276" r="4" fill="#c9a227"/>
+
+    <!-- dolní police -->
+    <rect x="1080" y="470" width="440" height="16" fill="#7a4f2a"/>
+    <path d="M1110 486 v40 l40 -40 z M1470 486 v40 l-40 -40 z" fill="#4b4f54"/>
+    <!-- smotané lano -->
+    <circle cx="1140" cy="430" r="40" fill="none" stroke="#d4b483" stroke-width="10"/>
+    <circle cx="1140" cy="430" r="26" fill="none" stroke="#c09d68" stroke-width="10"/>
+    <!-- vrtačka -->
+    <rect x="1205" y="398" width="110" height="44" rx="14" fill="#f2c230"/>
+    <rect x="1315" y="411" width="26" height="18" fill="#3a3a3a"/>
+    <rect x="1341" y="417" width="30" height="6" fill="#cfd6dc"/>
+    <path d="M1230 442 h40 l-8 28 h-26 z" fill="#2f2f2f"/>
+    <!-- naskládaná prkýnka -->
+    <rect x="1390" y="452" width="110" height="18" fill="#d9a86c" stroke="#a5743f" stroke-width="2"/>
+    <rect x="1400" y="434" width="100" height="18" fill="#e2b77f" stroke="#a5743f" stroke-width="2"/>
+    <rect x="1395" y="416" width="95" height="18" fill="#d9a86c" stroke="#a5743f" stroke-width="2"/>
+
+    <!-- ===== ponk ===== -->
+    <rect x="40" y="690" width="1520" height="100" fill="#000" opacity=".25"/>
+    <rect x="100" y="690" width="44" height="190" fill="#6e4528"/>
+    <rect x="1456" y="690" width="44" height="190" fill="#6e4528"/>
+    <rect x="740" y="690" width="44" height="190" fill="#6e4528"/>
+    <rect x="100" y="800" width="1400" height="20" fill="#5a381f"/>
+    <rect x="40" y="636" width="1520" height="44" fill="url(#deska)"/>
+    <rect x="40" y="676" width="1520" height="16" fill="#7c4e27"/>
+    <path d="M40 648 H1560 M40 662 H1560" stroke="#8a5a30" stroke-width="2" opacity=".5"/>
+
+    <!-- svěrák -->
+    <rect x="150" y="586" width="120" height="50" rx="4" fill="#3d5a80"/>
+    <rect x="140" y="570" width="60" height="28" fill="#4f6f99"/>
+    <rect x="220" y="570" width="60" height="28" fill="#4f6f99"/>
+    <rect x="270" y="604" width="70" height="10" fill="#9aa3ab"/>
+    <rect x="336" y="592" width="10" height="34" rx="4" fill="#9aa3ab"/>
+
+    <!-- prkna a hobliny na ponku -->
+    <rect x="470" y="612" width="340" height="24" fill="#e0b07a" stroke="#a5743f" stroke-width="2"/>
+    <rect x="520" y="592" width="250" height="20" fill="#d29b5f" stroke="#a5743f" stroke-width="2"/>
+    <path d="M840 630 q14 -18 26 0 q-12 8 -26 0 z M880 632 q10 -14 22 -2 q-10 6 -22 2 z M860 626 q8 -12 18 0" fill="#f0cf9a" stroke="#c99a5e" stroke-width="1.5"/>
+
+    <!-- hrnek -->
+    <rect x="980" y="590" width="44" height="46" rx="6" fill="#f1faee"/>
+    <path d="M1024 600 q22 4 0 26" fill="none" stroke="#f1faee" stroke-width="7"/>
+    <rect x="985" y="604" width="34" height="8" fill="#e63946"/>
+
+    <!-- bedna na nářadí -->
+    <rect x="1160" y="572" width="240" height="64" rx="4" fill="#c0392b"/>
+    <rect x="1150" y="556" width="260" height="22" rx="4" fill="#a93226"/>
+    <path d="M1240 556 v-24 h80 v24" fill="none" stroke="#3a3a3a" stroke-width="9"/>
+    <rect x="1268" y="586" width="24" height="16" rx="3" fill="#cfd6dc"/>
+
+    <!-- ===== lampy ===== -->
+    <circle class="svetlo" cx="420" cy="380" r="420" fill="url(#zare)"/>
+    <circle class="svetlo druha" cx="1180" cy="380" r="420" fill="url(#zare)"/>
+
+    <line x1="420" y1="0" x2="420" y2="110" stroke="#1a1a1a" stroke-width="4"/>
+    <path d="M385 110 h70 l42 52 h-154 z" fill="#2f4f4f"/>
+    <circle cx="420" cy="164" r="15" fill="#fff3c4"/>
+
+    <line x1="1180" y1="0" x2="1180" y2="110" stroke="#1a1a1a" stroke-width="4"/>
+    <path d="M1145 110 h70 l42 52 h-154 z" fill="#2f4f4f"/>
+    <circle cx="1180" cy="164" r="15" fill="#fff3c4"/>
+
+    <!-- ztmavení okrajů, aby menu vynikalo -->
+    <rect width="1600" height="900" fill="url(#vineta)"/>
+  </svg>
+
+  <!-- ===================== MENU ===================== -->
+  <main id="menu">
+    <div class="cedule">
+      <h1>Qs. Creator</h1>
+    </div>
+
+    <div class="tlacitka">
+      <button id="btn-create-new" class="tlacitko">Create new</button>
+      <button id="btn-moje-projekty" class="tlacitko">Moje projekty</button>
+      <button id="btn-character" class="tlacitko">Character</button>
+    </div>
+  </main>
+
+  <!-- ===================== JINÝ SVĚT (po „Create new“, pozadí = dílna) ===================== -->
+  <section id="svet" hidden>
+    <div class="tabulka" role="dialog" aria-labelledby="projekt-nadpis">
+      <button class="krizek do-menu" aria-label="Zpět do menu">✕</button>
+      <h2 id="projekt-nadpis">Pojmenuj projekt</h2>
+      <input id="projekt-nazev" type="text" maxlength="30" placeholder="Název projektu" autocomplete="off">
+      <button id="projekt-vytvorit" class="tlacitko" disabled>Vytvořit</button>
+    </div>
+  </section>
+
+  <!-- ===================== TVORBA (po „Vytvořit“) ===================== -->
+  <section id="tvorba" hidden>
+    <!-- křížek vpravo nahoře: teleport zpátky do menu -->
+    <button class="krizek krizek-tvorba do-menu" aria-label="Zpět do menu">✕</button>
+
+    <div class="panel-ikony">
+      <!-- 1: čtyři barevné čtverečky -->
+      <button class="ikona" id="ikona-ctverecky" aria-label="4 otázky">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="6" y="6" width="24" height="24" rx="4" fill="#3a86ff"/>
+          <rect x="34" y="6" width="24" height="24" rx="4" fill="#38b000"/>
+          <rect x="6" y="34" width="24" height="24" rx="4" fill="#ffbe0b"/>
+          <rect x="34" y="34" width="24" height="24" rx="4" fill="#ef233c"/>
+        </svg>
+        <span>4 otázky</span>
+      </button>
+      <!-- 2: červený a modrý obdélník vedle sebe -->
+      <button class="ikona" id="ikona-obdelniky" aria-label="Pravda nebo lež">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="6" y="12" width="24" height="40" rx="4" fill="#ef233c"/>
+          <rect x="34" y="12" width="24" height="40" rx="4" fill="#3a86ff"/>
+        </svg>
+        <span>Pravda nebo lež</span>
+      </button>
+      <!-- 3: velké T -->
+      <button class="ikona" id="ikona-text" aria-label="Text">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="8" y="6" width="48" height="12" rx="3" fill="#fff"/>
+          <rect x="26" y="6" width="12" height="52" rx="3" fill="#fff"/>
+        </svg>
+        <span>Text</span>
+      </button>
+      <!-- 4: průhledné obdélníky na sobě -->
+      <button class="ikona" id="ikona-vrstvy" aria-label="Otázkový text">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="4" y="6" width="36" height="26" rx="4" fill="#fff" fill-opacity=".25" stroke="#fff" stroke-width="2.5"/>
+          <rect x="14" y="19" width="36" height="26" rx="4" fill="#fff" fill-opacity=".25" stroke="#fff" stroke-width="2.5"/>
+          <rect x="24" y="32" width="36" height="26" rx="4" fill="#fff" fill-opacity=".25" stroke="#fff" stroke-width="2.5"/>
+        </svg>
+        <span>Otázkový text</span>
+      </button>
+      <!-- 5: čtyři barevné obdélníčky nad sebou -->
+      <button class="ikona" id="ikona-skladacka" aria-label="Skládačka">
+        <svg viewBox="0 0 64 64" aria-hidden="true">
+          <rect x="8" y="6" width="48" height="11" rx="3" fill="#3a86ff"/>
+          <rect x="8" y="20" width="48" height="11" rx="3" fill="#38b000"/>
+          <rect x="8" y="34" width="48" height="11" rx="3" fill="#ffbe0b"/>
+          <rect x="8" y="48" width="48" height="11" rx="3" fill="#ef233c"/>
+        </svg>
+        <span>Skládačka</span>
+      </button>
+    </div>
+
+    <!-- ===== 4 otázky: otázka a 4 odpovědi ===== -->
+    <div class="editor-4" id="editor-4" hidden>
+      <textarea class="editor-otazka" id="e4-otazka" rows="2" maxlength="150" placeholder="Napiš otázku"></textarea>
+      <div class="editor-odpovedi" id="odpovedi">
+        <!-- odpovědi se vykreslí podle typu otázky (4 otázky = 4, pravda nebo lež = 2) -->
+      </div>
+
+      <!-- lišta dole: zmenšený náhled otázky + tlačítko s pluskem -->
+      <div class="lista">
+        <div class="nahledy" id="nahledy"></div>
+        <button class="plus" id="e4-plus" aria-label="Přidat otázku">+</button>
+        <!-- nastavení času pro otevřenou otázku -->
+        <label class="cas-nastaveni">
+          <span>⏱ Čas</span>
+          <select id="e4-cas">
+            <option value="5">5 sec</option>
+            <option value="10">10 sec</option>
+            <option value="25">25 sec</option>
+            <option value="60">60 sec</option>
+            <option value="120">120 sec</option>
+            <option value="180">180 sec</option>
+            <option value="240">240 sec</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <!-- tlačítko Uložit je při tvorbě vidět celou dobu (vpravo dole) -->
+    <button class="ulozit" id="btn-ulozit">Uložit</button>
+  </section>
+
+  <!-- ===================== HRA (po „Zahrát si“) ===================== -->
+  <section id="hra" hidden>
+    <button class="krizek krizek-tvorba do-menu" aria-label="Zpět do menu">✕</button>
+    <div class="hra-plocha">
+      <div class="hra-otazka" id="hra-otazka"></div>
+      <!-- odpočet: číslo a ubývající pruh -->
+      <div class="casomira" id="casomira" hidden>
+        <div class="casomira-cislo" id="casomira-cislo"></div>
+        <div class="casomira-draha">
+          <div class="casomira-plneni" id="casomira-plneni"></div>
+          <span class="casomira-text" id="casomira-text"></span>
+        </div>
+      </div>
+      <div class="editor-odpovedi" id="hra-odpovedi"></div>
+      <!-- hráči (ty + NPC) a jejich body -->
+      <div class="hraci" id="hraci"></div>
+    </div>
+  </section>
+
+  <button class="zvuk-tlacitko" id="btn-hudba" aria-label="Vypnout hudbu" title="Vypnout hudbu">🎵</button>
+  <div id="prechod"></div>
+
+  <!-- ===================== TABULKA: MOJE PROJEKTY ===================== -->
+  <div id="tabulka-projekty" class="zatemneni" aria-hidden="true">
+    <div class="tabulka siroka" role="dialog" aria-labelledby="projekty-nadpis">
+      <button class="krizek" id="projekty-zavrit" aria-label="Zavřít">✕</button>
+      <h2 id="projekty-nadpis">Moje projekty</h2>
+      <div class="seznam-projektu" id="seznam-projektu"></div>
+    </div>
+  </div>
+
+  <!-- ===================== MINI TABULKA: CO S PROJEKTEM ===================== -->
+  <div id="tabulka-akce" class="zatemneni" aria-hidden="true">
+    <div class="tabulka mala" role="dialog" aria-labelledby="akce-nadpis">
+      <button class="krizek" id="akce-zavrit" aria-label="Zavřít">✕</button>
+      <h2 id="akce-nadpis"></h2>
+      <button id="akce-zahrat" class="tlacitko">Zahrát si</button>
+      <button id="akce-upravit" class="tlacitko">Upravit</button>
+      <button id="akce-smazat" class="tlacitko cervene">Smazat</button>
+    </div>
+  </div>
+
+  <!-- ===================== TABULKA: POSTAVA (jméno) ===================== -->
+  <div id="tabulka-postava" class="zatemneni" aria-hidden="true">
+    <div class="tabulka" role="dialog" aria-labelledby="postava-nadpis">
+      <button class="krizek" id="postava-zavrit" aria-label="Zavřít">✕</button>
+
+      <!-- krok 1: jméno -->
+      <div class="krok" id="krok-jmeno">
+        <h2 id="postava-nadpis">Jak se budeš jmenovat?</h2>
+        <input id="postava-jmeno" type="text" maxlength="20" placeholder="Napiš svoje jméno" autocomplete="off">
+        <button id="postava-dale" class="tlacitko" disabled>Dále</button>
+      </div>
+
+      <!-- krok 2: výběr postavy -->
+      <div class="krok" id="krok-vyber" hidden>
+        <h2 id="vyber-nadpis">Vyber si postavu</h2>
+        <div class="postavy" id="postavy"></div>
+        <button id="postava-hotovo" class="tlacitko" disabled>Hotovo</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===================== TABULKA: POSTAVA =====================
+    const tabulkaPostava = document.getElementById("tabulka-postava");
+    const poleJmeno = document.getElementById("postava-jmeno");
+    const tlacitkoDale = document.getElementById("postava-dale");
+
+    const tabulka = tabulkaPostava.querySelector(".tabulka");
+    const krokJmeno = document.getElementById("krok-jmeno");
+    const krokVyber = document.getElementById("krok-vyber");
+    const vyberNadpis = document.getElementById("vyber-nadpis");
+    const postavyEl = document.getElementById("postavy");
+    const tlacitkoHotovo = document.getElementById("postava-hotovo");
+
+    // ----- postavy na výběr (kreslené v SVG) -----
+    // vlasy: kratke / kudrny / dlouhe / ostny, pokryvka: helma / ksiltovka / nic
+    const POSTAVY = [
+      { kuze: "#f1c27d", vlasy: "kratke", barvaVlasu: "#6b3e1f", pokryvka: "helma",    tricko: "#f4a261", kalhoty: "#3d5a80" },
+      { kuze: "#8d5524", vlasy: "kudrny", barvaVlasu: "#1f1a17", pokryvka: "nic",      tricko: "#e63946", kalhoty: "#2a9d8f" },
+      { kuze: "#ffdbac", vlasy: "dlouhe", barvaVlasu: "#c0501f", pokryvka: "nic",      tricko: "#43aa8b", kalhoty: "#7a4f2a" },
+      { kuze: "#c68642", vlasy: "ostny",  barvaVlasu: "#f2c230", pokryvka: "ksiltovka", tricko: "#8e9aa6", kalhoty: "#264653" },
+    ];
+
+    function postavaSVG(p) {
+      const vlasyVzadu = p.vlasy === "dlouhe"
+        ? `<rect x="34" y="34" width="52" height="54" rx="14" fill="${p.barvaVlasu}"/>` : "";
+      let vlasy = "";
+      if (p.vlasy === "kratke" || p.vlasy === "dlouhe") {
+        vlasy = `<path d="M35 42 A25 25 0 0 1 85 42 Q72 30 60 33 Q48 30 35 42 Z" fill="${p.barvaVlasu}"/>`;
+      } else if (p.vlasy === "kudrny") {
+        vlasy = [[38,34],[46,24],[57,19],[68,21],[78,27],[83,38],[37,44],[84,47]]
+          .map(([x, y]) => `<circle cx="${x}" cy="${y}" r="9" fill="${p.barvaVlasu}"/>`).join("");
+      } else if (p.vlasy === "ostny") {
+        vlasy = `<path d="M36 40 L38 22 L46 30 L50 14 L58 27 L64 12 L69 27 L77 16 L78 30 L86 24 L84 40 Q60 30 36 40 Z" fill="${p.barvaVlasu}"/>`;
+      }
+      let pokryvka = "";
+      if (p.pokryvka === "helma") {
+        pokryvka = `<path d="M34 36 A26 24 0 0 1 86 36 Z" fill="#f2c230"/>
+                    <rect x="28" y="34" width="64" height="7" rx="3" fill="#e0a800"/>
+                    <rect x="57" y="13" width="6" height="22" rx="3" fill="#e0a800"/>`;
+      } else if (p.pokryvka === "ksiltovka") {
+        pokryvka = `<path d="M35 36 A25 22 0 0 1 85 36 Z" fill="#3d5a80"/>
+                    <path d="M35 36 Q22 36 20 42 L40 40 Z" fill="#2c4462"/>`;
+      }
+      return `
+        <svg viewBox="0 0 120 170" aria-hidden="true">
+          <ellipse cx="60" cy="163" rx="36" ry="5" fill="#000" opacity=".15"/>
+          ${vlasyVzadu}
+          <!-- nohy a boty -->
+          <rect x="41" y="112" width="16" height="42" rx="5" fill="${p.kalhoty}"/>
+          <rect x="63" y="112" width="16" height="42" rx="5" fill="${p.kalhoty}"/>
+          <ellipse cx="47" cy="156" rx="13" ry="6" fill="#3a2a1e"/>
+          <ellipse cx="73" cy="156" rx="13" ry="6" fill="#3a2a1e"/>
+          <!-- ruce -->
+          <rect x="22" y="70" width="14" height="40" rx="7" fill="${p.tricko}" transform="rotate(12 29 72)"/>
+          <rect x="84" y="70" width="14" height="40" rx="7" fill="${p.tricko}" transform="rotate(-12 91 72)"/>
+          <circle cx="25" cy="111" r="7" fill="${p.kuze}"/>
+          <circle cx="95" cy="111" r="7" fill="${p.kuze}"/>
+          <!-- tělo: tričko a laclové kalhoty -->
+          <rect x="34" y="66" width="52" height="52" rx="14" fill="${p.tricko}"/>
+          <rect x="41" y="82" width="38" height="36" rx="6" fill="${p.kalhoty}"/>
+          <path d="M44 82 L40 68 M76 82 L80 68" stroke="${p.kalhoty}" stroke-width="5" stroke-linecap="round"/>
+          <rect x="53" y="90" width="14" height="10" rx="2" fill="#000" opacity=".18"/>
+          <!-- krk a hlava -->
+          <rect x="53" y="58" width="14" height="12" fill="${p.kuze}"/>
+          <circle cx="60" cy="42" r="24" fill="${p.kuze}"/>
+          ${vlasy}
+          ${pokryvka}
+          <!-- obličej -->
+          <circle cx="51" cy="44" r="3.2" fill="#2b1a0c"/>
+          <circle cx="69" cy="44" r="3.2" fill="#2b1a0c"/>
+          <circle cx="46" cy="52" r="4" fill="#e76f51" opacity=".3"/>
+          <circle cx="74" cy="52" r="4" fill="#e76f51" opacity=".3"/>
+          <path d="M52 53 Q60 60 68 53" fill="none" stroke="#2b1a0c" stroke-width="2.5" stroke-linecap="round"/>
+        </svg>`;
+    }
+
+    // ----- uložená postava (zůstane i po zavření stránky) -----
+    const KLIC_ULOZENI = "qs-creator.postava";
+    function nactiUlozenou() {
+      try { return JSON.parse(localStorage.getItem(KLIC_ULOZENI)) || null; }
+      catch { return null; }
+    }
+
+    let vybranaPostava = null;
+    function vyberPostavu(i) {
+      vybranaPostava = i;
+      postavyEl.querySelectorAll(".postava").forEach((el, j) => el.classList.toggle("vybrana", j === i));
+      tlacitkoHotovo.disabled = i === null;   // „Hotovo“ jde stisknout až po výběru postavy
+    }
+
+    POSTAVY.forEach((p, i) => {
+      const b = document.createElement("button");
+      b.className = "postava";
+      b.setAttribute("aria-label", "Postava " + (i + 1));
+      b.innerHTML = postavaSVG(p);
+      b.addEventListener("click", () => vyberPostavu(i));
+      postavyEl.appendChild(b);
+    });
+
+    // „Hotovo“ -> uložit jméno a postavu, tabulka zmizí
+    tlacitkoHotovo.addEventListener("click", () => {
+      if (vybranaPostava === null) return;
+      localStorage.setItem(KLIC_ULOZENI, JSON.stringify({
+        jmeno: poleJmeno.value.trim(),
+        postava: vybranaPostava,
+      }));
+      zavriPostavu();
+    });
+
+    function ukazKrok(krok) {
+      krokJmeno.hidden = krok !== "jmeno";
+      krokVyber.hidden = krok !== "vyber";
+      tabulka.classList.toggle("siroka", krok === "vyber");
+    }
+
+    // „Dále“ -> výběr postavy
+    tlacitkoDale.addEventListener("click", () => {
+      const jmeno = poleJmeno.value.trim();
+      if (!jmeno) return;
+      vyberNadpis.textContent = "Vyber si postavu, " + jmeno;
+      ukazKrok("vyber");
+    });
+
+    function otevriPostavu() {
+      // předvyplnit to, co je uložené
+      const ulozena = nactiUlozenou();
+      poleJmeno.value = ulozena ? ulozena.jmeno : "";
+      tlacitkoDale.disabled = poleJmeno.value.trim() === "";
+      const i = ulozena ? ulozena.postava : null;
+      vyberPostavu(Number.isInteger(i) && POSTAVY[i] ? i : null);
+      ukazKrok("jmeno");
+      tabulkaPostava.classList.add("otevreno");
+      tabulkaPostava.setAttribute("aria-hidden", "false");
+      setTimeout(() => poleJmeno.focus(), 100);
+    }
+
+    function zavriPostavu() {
+      tabulkaPostava.classList.remove("otevreno");
+      tabulkaPostava.setAttribute("aria-hidden", "true");
+    }
+
+    // „Dále“ jde stisknout, jen když je vyplněné jméno (mezery se nepočítají)
+    poleJmeno.addEventListener("input", () => {
+      tlacitkoDale.disabled = poleJmeno.value.trim() === "";
+    });
+
+    // ===================== CREATE NEW -> JINÝ SVĚT =====================
+    const svet = document.getElementById("svet");
+    const prechod = document.getElementById("prechod");
+    const poleProjekt = document.getElementById("projekt-nazev");
+    const tlacitkoVytvorit = document.getElementById("projekt-vytvorit");
+
+    // záblesk do bíla, uprostřed se vymění obrazovka
+    function prejdi(zmena) {
+      prechod.classList.add("aktivni");
+      setTimeout(() => {
+        zmena();
+        prechod.classList.remove("aktivni");
+      }, 450);
+    }
+
+    document.getElementById("btn-create-new").addEventListener("click", () => {
+      prejdi(() => {
+        // dílna zůstává na pozadí, schová se jen menu
+        document.getElementById("menu").style.display = "none";
+        poleProjekt.value = "";
+        tlacitkoVytvorit.disabled = true;
+        svet.hidden = false;
+        setTimeout(() => poleProjekt.focus(), 500);
+      });
+    });
+
+    // „Vytvořit“ jde stisknout, jen když je projekt pojmenovaný
+    poleProjekt.addEventListener("input", () => {
+      tlacitkoVytvorit.disabled = poleProjekt.value.trim() === "";
+    });
+
+    // „Vytvořit“ -> tmavě fialové pozadí a zespodu vyjede tabulka s ikonkami
+    tlacitkoVytvorit.addEventListener("click", () => {
+      if (poleProjekt.value.trim() === "") return;
+      prejdi(() => {
+        svet.hidden = true;
+        document.getElementById("dilna").style.display = "none";
+        document.getElementById("tvorba").hidden = false;
+      });
+    });
+
+    // ===================== OTÁZKY PROJEKTU =====================
+    // každá otázka: { typ: "4" | "pn" | "text", otazka: "...", odpovedi: [...], spravna: číslo odpovědi nebo null, poznamka: "..." }
+    // u typu "text" je v poli otazka nadpis a pod ním velká poznámka (žádné odpovědi)
+    // typy otázek: barvy odpovědí a co je v odpovědích na začátku napsané
+    const TYPY = {
+      "4":    { barvy: ["modra", "zelena", "zluta", "cervena"], vychozi: ["", "", "", ""] },
+      "pn":   { barvy: ["cervena", "modra"],                    vychozi: ["Pravda", "Lež"], pevne: true },   // pevne = text odpovědí nejde upravovat
+      "text": { barvy: [], vychozi: [], poznamka: true },
+      // otázkový text: otázka a pod ní jedno pole, kam se napíše odpověď (a označí se fajfkou jako správná)
+      "ot":   { barvy: ["fialova"], vychozi: [""], napoveda: "Napiš odpověď" },
+      // skládačka: otázka a pod ní 4 barevné obdélníčky nad sebou, do každého se napíše jiné slovo (bez fajfky)
+      "sk":   { barvy: ["modra", "zelena", "zluta", "cervena"], vychozi: ["", "", "", ""], popisek: "Slovo", podSebou: true, bezFajfky: true },
+    };
+    const otazky = [];
+    let aktualni = -1;   // která otázka je právě otevřená v editoru
+
+    const panelIkony = document.querySelector(".panel-ikony");
+    const editor4 = document.getElementById("editor-4");
+    const poleOtazka = document.getElementById("e4-otazka");
+    const odpovediEl = document.getElementById("odpovedi");
+    const nahledyEl = document.getElementById("nahledy");
+
+    // čas na otázku (sekundy); každá otázka má svůj
+    const VYCHOZI_CAS = 5;   // nová otázka má automaticky 5 sekund (jde to změnit v „⏱ Čas“)
+    const poleCas = document.getElementById("e4-cas");
+    poleCas.addEventListener("change", () => {
+      if (aktualni >= 0) otazky[aktualni].cas = Number(poleCas.value);
+    });
+
+    // nahraje otevřenou otázku do editoru: otázka + barevné odpovědi podle typu
+    function nactiDoEditoru() {
+      const o = otazky[aktualni];
+      const typ = TYPY[o.typ];
+      poleOtazka.value = o.otazka;
+      if (!o.cas) o.cas = VYCHOZI_CAS;   // starší uložené otázky čas ještě neměly
+      poleCas.value = String(o.cas);
+      poleOtazka.placeholder = typ.poznamka ? "Napiš nadpis" : "Napiš otázku";
+      odpovediEl.className = "editor-odpovedi pocet-" + typ.barvy.length + (typ.podSebou ? " pod-sebou" : "");
+      odpovediEl.innerHTML = "";
+
+      // „Text“: místo odpovědí velké pole na poznámku
+      if (typ.poznamka) {
+        odpovediEl.classList.add("s-poznamkou");
+        const pole = document.createElement("textarea");
+        pole.className = "poznamka";
+        pole.maxLength = 1000;
+        pole.placeholder = "Napiš poznámku";
+        pole.value = o.poznamka;
+        pole.addEventListener("input", () => {
+          o.poznamka = pole.value;
+          vykresliListu();
+        });
+        odpovediEl.appendChild(pole);
+        return;
+      }
+
+      typ.barvy.forEach((barva, i) => {
+        const bunka = document.createElement("div");
+        bunka.className = "bunka";
+        const pole = document.createElement("input");
+        pole.className = "odpoved " + barva;
+        pole.type = "text";
+        pole.maxLength = 60;
+        pole.placeholder = typ.napoveda || (typ.popisek || "Odpověď") + " " + (i + 1);
+        pole.autocomplete = "off";
+        pole.value = o.odpovedi[i];
+        if (typ.pevne) {
+          pole.readOnly = true;
+          pole.tabIndex = -1;
+        }
+        pole.addEventListener("input", () => {
+          o.odpovedi[i] = pole.value;
+          vykresliListu();
+        });
+        if (typ.bezFajfky) {
+          bunka.appendChild(pole);
+          odpovediEl.appendChild(bunka);
+          return;
+        }
+        // kolečko vpravo nahoře: zelená fajfka = správná odpověď (jen jedna, ostatní jsou špatně)
+        const fajfka = document.createElement("button");
+        fajfka.className = "fajfka" + (o.spravna === i ? " zapnuta" : "");
+        fajfka.textContent = "✓";
+        fajfka.setAttribute("aria-label", "Správná odpověď " + (i + 1));
+        fajfka.addEventListener("click", () => {
+          o.spravna = i;
+          odpovediEl.querySelectorAll(".fajfka").forEach((f, j) => f.classList.toggle("zapnuta", j === i));
+          vykresliListu();
+        });
+        bunka.append(pole, fajfka);
+        odpovediEl.appendChild(bunka);
+      });
+    }
+
+    // nakreslí do kostičky k zmenšený obrázek otázky o
+    function naplnNahled(k, o) {
+      const radek = document.createElement("div");
+      radek.className = "nahled-otazka";
+      radek.textContent = o.otazka;
+      const mrizka = document.createElement("div");
+      mrizka.className = "nahled-odpovedi pocet-" + TYPY[o.typ].barvy.length + (TYPY[o.typ].podSebou ? " pod-sebou" : "");
+      if (TYPY[o.typ].poznamka) {
+        const p = document.createElement("div");
+        p.className = "nahled-poznamka";
+        p.textContent = o.poznamka;
+        mrizka.appendChild(p);
+      }
+      TYPY[o.typ].barvy.forEach((barva, j) => {
+        const d = document.createElement("div");
+        d.className = barva + (o.spravna === j ? " spravna" : "");
+        d.textContent = o.odpovedi[j];
+        mrizka.appendChild(d);
+      });
+      k.append(radek, mrizka);
+    }
+
+    // lišta dole: jedna kostička s náhledem za každou otázku
+    function vykresliListu() {
+      nahledyEl.innerHTML = "";
+      otazky.forEach((o, i) => {
+        const k = document.createElement("button");
+        k.className = "nahled" + (i === aktualni ? " vybrany" : "") + (i === aktualni && oznacenoVListe ? " oznaceny" : "");
+        k.setAttribute("aria-label", "Otázka " + (i + 1));
+        naplnNahled(k, o);
+        k.addEventListener("click", () => {
+          aktualni = i;
+          oznacenoVListe = true;   // kostička je označená -> Backspace ji smaže
+          nactiDoEditoru();
+          vykresliListu();
+        });
+        nahledyEl.appendChild(k);
+      });
+      const vybrana = nahledyEl.querySelector(".vybrany");
+      if (vybrana) vybrana.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+
+    // co se napíše do velkých polí, uloží se do otevřené otázky a ukáže v náhledu
+    poleOtazka.addEventListener("input", () => {
+      otazky[aktualni].otazka = poleOtazka.value;
+      vykresliListu();
+    });
+
+    // ----- mazání: označ kostičku v liště a zmáčkni Backspace -----
+    let oznacenoVListe = false;
+
+    // kliknutím nebo psaním v editoru se označení kostičky zruší (aby Backspace při psaní nic nemazal)
+    function zrusOznaceni() {
+      if (!oznacenoVListe) return;
+      oznacenoVListe = false;
+      vykresliListu();
+    }
+    editor4.addEventListener("pointerdown", e => { if (!e.target.closest(".lista")) zrusOznaceni(); });
+    editor4.addEventListener("focusin", e => { if (e.target.matches("input, textarea")) zrusOznaceni(); });
+
+    function smazOtazku(i) {
+      otazky.splice(i, 1);
+      if (otazky.length === 0) {
+        // nic nezbylo -> zpátky na výběr typu otázky
+        aktualni = -1;
+        oznacenoVListe = false;
+        vykresliListu();
+        editor4.hidden = true;
+        panelIkony.hidden = false;
+        return;
+      }
+      aktualni = Math.min(i, otazky.length - 1);   // označí se sousední kostička
+      nactiDoEditoru();
+      vykresliListu();
+    }
+
+    addEventListener("keydown", e => {
+      if (e.key !== "Backspace" && e.key !== "Delete") return;
+      if (!oznacenoVListe || editor4.hidden || !panelIkony.hidden) return;
+      if (e.target.matches && e.target.matches("input, textarea")) return;
+      e.preventDefault();
+      smazOtazku(aktualni);
+    });
+
+    // přidá novou otázku daného typu a otevře ji v editoru
+    function pridejOtazku(typ) {
+      otazky.push({ typ, otazka: "", odpovedi: [...TYPY[typ].vychozi], spravna: null, poznamka: "", cas: VYCHOZI_CAS });
+      aktualni = otazky.length - 1;
+      oznacenoVListe = false;
+      nactiDoEditoru();
+      vykresliListu();
+      panelIkony.hidden = true;
+      editor4.hidden = false;
+      setTimeout(() => poleOtazka.focus(), 100);
+    }
+
+    // „4 otázky“ -> otázka a 4 odpovědi
+    document.getElementById("ikona-ctverecky").addEventListener("click", () => pridejOtazku("4"));
+    // „Pravda nebo lež“ -> otázka a 2 odpovědi
+    document.getElementById("ikona-obdelniky").addEventListener("click", () => pridejOtazku("pn"));
+    // „Text“ -> nadpis a pod ním velká poznámka
+    document.getElementById("ikona-text").addEventListener("click", () => pridejOtazku("text"));
+    // „Otázkový text“ -> otázka a pod ní pole na odpověď
+    document.getElementById("ikona-vrstvy").addEventListener("click", () => pridejOtazku("ot"));
+    // „Skládačka“ -> otázka a pod ní 4 obdélníčky nad sebou na slova
+    document.getElementById("ikona-skladacka").addEventListener("click", () => pridejOtazku("sk"));
+
+    // ===================== ULOŽIT =====================
+    // projekty se ukládají do prohlížeče: { id: { nazev, otazky, ulozeno } }
+    const KLIC_PROJEKTY = "qs-creator.projekty";
+    let idProjektu = null;   // přidělí se při prvním uložení, další uložení přepíše stejný projekt
+    const tlacitkoUlozit = document.getElementById("btn-ulozit");
+    let casovacUlozeno = null;
+
+    tlacitkoUlozit.addEventListener("click", () => {
+      let projekty = {};
+      try { projekty = JSON.parse(localStorage.getItem(KLIC_PROJEKTY)) || {}; } catch { projekty = {}; }
+      if (!idProjektu) idProjektu = "p" + Date.now();
+      projekty[idProjektu] = {
+        nazev: poleProjekt.value.trim(),
+        otazky: otazky,
+        ulozeno: new Date().toISOString(),
+      };
+      localStorage.setItem(KLIC_PROJEKTY, JSON.stringify(projekty));
+      // krátce ukázat, že se uložilo
+      tlacitkoUlozit.textContent = "Uloženo ✓";
+      clearTimeout(casovacUlozeno);
+      casovacUlozeno = setTimeout(() => tlacitkoUlozit.textContent = "Uložit", 1500);
+    });
+
+    // ===================== KŘÍŽEK: TELEPORT DO MENU =====================
+    function doMenu() {
+      prejdi(() => {
+        svet.hidden = true;
+        document.getElementById("tvorba").hidden = true;
+        document.getElementById("hra").hidden = true;
+        zastavCasomiru();
+        zastavNpc();
+        zastavKonfety();
+        document.getElementById("dilna").style.display = "";
+        document.getElementById("menu").style.display = "";
+        // rozdělaný projekt se zahodí (uložené zůstane uložené), příště se začíná načisto
+        otazky.length = 0;
+        aktualni = -1;
+        oznacenoVListe = false;
+        idProjektu = null;
+        vykresliListu();
+        editor4.hidden = true;
+        panelIkony.hidden = false;
+      });
+    }
+    document.querySelectorAll(".do-menu").forEach(b => b.addEventListener("click", doMenu));
+
+    // ===================== MOJE PROJEKTY =====================
+    const tabulkaProjekty = document.getElementById("tabulka-projekty");
+    const seznamProjektu = document.getElementById("seznam-projektu");
+
+    function pocetOtazek(n) {
+      if (n === 1) return "1 otázka";
+      if (n >= 2 && n <= 4) return n + " otázky";
+      return n + " otázek";
+    }
+
+    function otevriProjekty() {
+      let projekty = {};
+      try { projekty = JSON.parse(localStorage.getItem(KLIC_PROJEKTY)) || {}; } catch { projekty = {}; }
+      // nejnověji uložené první
+      const seznam = Object.entries(projekty)
+        .map(([id, pr]) => ({ id, ...pr }))
+        .sort((a, b) => (b.ulozeno || "").localeCompare(a.ulozeno || ""));
+      seznamProjektu.innerHTML = "";
+      if (seznam.length === 0) {
+        const p = document.createElement("div");
+        p.className = "prazdny-seznam";
+        p.textContent = "Zatím nemáš žádné uložené projekty.";
+        seznamProjektu.appendChild(p);
+      }
+      seznam.forEach(pr => {
+        const karta = document.createElement("button");
+        karta.className = "projekt";
+        karta.addEventListener("click", () => otevriAkce(pr));
+        // náhled první otázky
+        const nahled = document.createElement("div");
+        nahled.className = "nahled";
+        if (pr.otazky && pr.otazky[0] && TYPY[pr.otazky[0].typ]) naplnNahled(nahled, pr.otazky[0]);
+        const nazev = document.createElement("div");
+        nazev.className = "projekt-nazev";
+        nazev.textContent = pr.nazev || "Bez názvu";
+        const info = document.createElement("div");
+        info.className = "projekt-info";
+        const kdy = pr.ulozeno ? new Date(pr.ulozeno).toLocaleString("cs-CZ", { day: "numeric", month: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+        info.textContent = pocetOtazek((pr.otazky || []).length) + (kdy ? " · " + kdy : "");
+        karta.append(nahled, nazev, info);
+        seznamProjektu.appendChild(karta);
+      });
+      tabulkaProjekty.classList.add("otevreno");
+      tabulkaProjekty.setAttribute("aria-hidden", "false");
+    }
+
+    function zavriProjekty() {
+      tabulkaProjekty.classList.remove("otevreno");
+      tabulkaProjekty.setAttribute("aria-hidden", "true");
+    }
+
+    document.getElementById("btn-moje-projekty").addEventListener("click", otevriProjekty);
+    document.getElementById("projekty-zavrit").addEventListener("click", zavriProjekty);
+
+    // ----- mini tabulka po kliknutí na projekt: Zahrát si / Upravit -----
+    const tabulkaAkce = document.getElementById("tabulka-akce");
+    let projektAkce = null;   // projekt, na který se kliklo
+
+    const tlacitkoSmazat = document.getElementById("akce-smazat");
+
+    function otevriAkce(pr) {
+      projektAkce = pr;
+      tlacitkoSmazat.textContent = "Smazat";
+      tlacitkoSmazat.dataset.potvrdit = "";
+      document.getElementById("akce-nadpis").textContent = pr.nazev || "Bez názvu";
+      tabulkaAkce.classList.add("otevreno");
+      tabulkaAkce.setAttribute("aria-hidden", "false");
+    }
+    function zavriAkce() {
+      tabulkaAkce.classList.remove("otevreno");
+      tabulkaAkce.setAttribute("aria-hidden", "true");
+    }
+    document.getElementById("akce-zavrit").addEventListener("click", zavriAkce);
+
+    // „Smazat“: první kliknutí se zeptá „Opravdu smazat?“, druhé projekt smaže
+    tlacitkoSmazat.addEventListener("click", () => {
+      if (!projektAkce) return;
+      if (!tlacitkoSmazat.dataset.potvrdit) {
+        tlacitkoSmazat.dataset.potvrdit = "1";
+        tlacitkoSmazat.textContent = "Opravdu smazat?";
+        return;
+      }
+      let projekty = {};
+      try { projekty = JSON.parse(localStorage.getItem(KLIC_PROJEKTY)) || {}; } catch { projekty = {}; }
+      delete projekty[projektAkce.id];
+      localStorage.setItem(KLIC_PROJEKTY, JSON.stringify(projekty));
+      projektAkce = null;
+      zavriAkce();
+      otevriProjekty();   // obnoví seznam projektů
+    });
+
+    // ===================== HRA =====================
+    let hraOtazky = [];
+    let hraIndex = 0;
+    const hraOtazkaEl = document.getElementById("hra-otazka");
+    const hraOdpovediEl = document.getElementById("hra-odpovedi");
+
+    let hraHotovo = false;   // otázka je vyřízená (správně, nebo vypršel čas)
+
+    // ----- odpočet -----
+    const casomiraEl = document.getElementById("casomira");
+    const casomiraCislo = document.getElementById("casomira-cislo");
+    const casomiraPlneni = document.getElementById("casomira-plneni");
+    const casomiraText = document.getElementById("casomira-text");
+    let casovacHry = null;
+
+    function zastavCasomiru() {
+      clearInterval(casovacHry);
+      casovacHry = null;
+    }
+
+    function spustCasomiru(sekundy) {
+      zastavCasomiru();
+      const konec = Date.now() + sekundy * 1000;
+      casomiraEl.hidden = false;
+      casomiraEl.classList.remove("malo", "vyprselo");
+      casomiraText.textContent = "";
+      const tik = () => {
+        const zbyva = Math.max(0, konec - Date.now());
+        casomiraCislo.textContent = Math.ceil(zbyva / 1000);
+        casomiraPlneni.style.width = (zbyva / (sekundy * 1000) * 100) + "%";
+        casomiraEl.classList.toggle("malo", zbyva <= 5000);
+        if (zbyva <= 0) {
+          zastavCasomiru();
+          casVyprsel();
+        }
+      };
+      tik();
+      casovacHry = setInterval(tik, 100);
+    }
+
+    // ===================== HRÁČI A BODY =====================
+    const BODY_SPRAVNE = 100;
+    const BODY_SPATNE = -25;
+    const JMENA_NPC = ["Pepa", "Bára", "Tonda", "Ema", "Kuba", "Lucka", "Franta", "Anička"];
+    const hraciEl = document.getElementById("hraci");
+    let hraci = [];          // [{ jmeno, postava, body, ja, uspesnost, radek }]
+    let npcCasovace = [];
+    let hracOdpovedel = false;   // jestli hráč u téhle otázky už něco zkusil
+
+    // ty + 3 NPC; NPC mají zbylé postavy a náhodná jména
+    function pripravHrace() {
+      const ulozena = nactiUlozenou();
+      const mojePostava = ulozena && POSTAVY[ulozena.postava] ? ulozena.postava : 0;
+      const jmena = [...JMENA_NPC].sort(() => Math.random() - .5);
+      hraci = [{ jmeno: (ulozena && ulozena.jmeno) || "Ty", postava: mojePostava, body: 0, ja: true }];
+      POSTAVY.forEach((_, i) => {
+        if (i === mojePostava || hraci.length >= 4) return;
+        // každé NPC je jinak chytré: trefí 45–85 % otázek
+        hraci.push({ jmeno: jmena.pop(), postava: i, body: 0, ja: false, uspesnost: .45 + Math.random() * .4 });
+      });
+      hraciEl.innerHTML = "";
+      hraciEl.parentElement.classList.remove("konec");   // nová hra: zase hráči vpravo
+      hraci.forEach(h => {
+        const r = document.createElement("div");
+        r.className = "hrac" + (h.ja ? " ja" : "");
+        const avatar = document.createElement("div");
+        avatar.className = "hrac-avatar";
+        avatar.innerHTML = postavaSVG(POSTAVY[h.postava]);
+        const jmeno = document.createElement("div");
+        jmeno.className = "hrac-jmeno";
+        jmeno.textContent = h.jmeno;
+        const body = document.createElement("div");
+        body.className = "hrac-body";
+        r.append(avatar, jmeno, body);
+        hraciEl.appendChild(r);
+        h.radek = r;
+      });
+      seradHrace();
+    }
+
+    // přičte / odečte body, ukáže bublinu a přerovná pořadí
+    function pridejBody(h, kolik) {
+      h.body += kolik;
+      if (h.ja) kolik > 0 ? zvukSpravne() : zvukSpatne();   // zvuk jen za moje odpovědi, ne za NPC
+      const b = document.createElement("span");
+      b.className = "bublina " + (kolik > 0 ? "kladna" : "zaporna");
+      b.textContent = (kolik > 0 ? "+" : "−") + Math.abs(kolik);
+      b.addEventListener("animationend", () => b.remove());
+      h.radek.appendChild(b);
+      seradHrace();
+    }
+
+    function seradHrace() {
+      [...hraci].sort((a, b) => b.body - a.body).forEach((h, poradi) => {
+        h.radek.style.order = poradi;
+        h.radek.querySelector(".hrac-body").textContent = h.body;
+      });
+    }
+
+    // zastaví NPC i čekání na další otázku
+    function zastavNpc() {
+      npcCasovace.forEach(clearTimeout);
+      npcCasovace = [];
+      clearTimeout(dalsiCasovac);
+    }
+
+    // jedno NPC odpoví: podle své úspěšnosti správně nebo špatně
+    function npcOdpovi(h) {
+      if (h.odpovedel) return;
+      h.odpovedel = true;
+      pridejBody(h, Math.random() < h.uspesnost ? BODY_SPRAVNE : BODY_SPATNE);
+    }
+
+    // NPC odpoví během odpočtu (každé jindy)
+    function spustNpc(o) {
+      zastavNpc();
+      const limit = (o.cas || VYCHOZI_CAS) * 1000;
+      hraci.filter(h => !h.ja).forEach(h => {
+        h.odpovedel = false;
+        const kdy = 1200 + Math.random() * Math.max(0, Math.min(limit * .85, 15000) - 1200);
+        npcCasovace.push(setTimeout(() => npcOdpovi(h), kdy));
+      });
+    }
+
+    // ===================== DALŠÍ OTÁZKA =====================
+    const PAUZA_PO_ODPOVEDI = 2000;   // jak dlouho je vidět výsledek, než přijde další otázka
+    let dalsiCasovac = null;
+
+    // otázka skončila (hráč odpověděl nebo vypršel čas): NPC, co ještě neodpověděla,
+    // odpoví hned, a po chvilce se ukáže další otázka
+    function konecOtazky() {
+      hraHotovo = true;
+      zastavCasomiru();
+      zastavNpc();
+      hraci.filter(h => !h.ja && !h.odpovedel).forEach(h => {
+        npcCasovace.push(setTimeout(() => npcOdpovi(h), 200 + Math.random() * 1000));
+      });
+      dalsiCasovac = setTimeout(dalsiOtazka, PAUZA_PO_ODPOVEDI);
+    }
+
+    function dalsiOtazka() {
+      hraIndex++;
+      if (hraIndex < hraOtazky.length) ukazOtazkuHry();
+      else hraDokoncena();
+    }
+
+    // po poslední otázce: nápis „Hra dokončena“, vpravo zůstane konečné pořadí
+    function hraDokoncena() {
+      zastavCasomiru();
+      zastavNpc();
+      hraHotovo = true;
+      casomiraEl.hidden = true;
+      hraOdpovediEl.innerHTML = "";
+      hraOdpovediEl.className = "editor-odpovedi hra-konec";
+      hraOtazkaEl.textContent = "Hra dokončena";
+      hraOdpovediEl.parentElement.classList.add("konec");
+      hraOdpovediEl.appendChild(vytvorZebricek());
+      spustKonfety();
+      // fanfára jen když jsem vyhrál (nikdo nemá víc bodů než já; při remíze na 1. místě taky)
+      if (!hraci.some(h => h.body > hraci[0].body)) zvukVitezstvi();
+      // pod žebříčkem tlačítko zpátky do menu
+      const b = document.createElement("button");
+      b.className = "tlacitko";
+      b.textContent = "Do menu";
+      b.addEventListener("click", doMenu);
+      hraOdpovediEl.appendChild(b);
+    }
+
+    // ----- konfety: vystřelí ze spodních rohů a další padají shora, asi 5 sekund -----
+    let konfetyAnimace = null;
+    function spustKonfety() {
+      zastavKonfety();
+      const platno = document.createElement("canvas");
+      platno.id = "konfety";
+      document.body.appendChild(platno);
+      const ctx = platno.getContext("2d");
+      const W = platno.width = innerWidth;
+      const H = platno.height = innerHeight;
+      const BARVY = ["#3a86ff", "#38b000", "#ffbe0b", "#ef233c", "#9b5de5", "#ffd166", "#ffffff"];
+      const nahoda = (a, b) => a + Math.random() * (b - a);
+      const kousky = [];
+      const pridej = (x, y, vx, vy) => kousky.push({
+        x, y, vx, vy,
+        sirka: nahoda(7, 13), vyska: nahoda(10, 18),
+        uhel: nahoda(0, Math.PI * 2), toceni: nahoda(-.25, .25),
+        kmit: nahoda(0, Math.PI * 2),   // kousky se při padání třepetají
+        barva: BARVY[Math.floor(Math.random() * BARVY.length)],
+        kulaty: Math.random() < .3,
+      });
+      // dvě „děla“ ze spodních rohů
+      for (let i = 0; i < 90; i++) {
+        pridej(0, H, nahoda(4, 13), nahoda(-22, -12));
+        pridej(W, H, -nahoda(4, 13), nahoda(-22, -12));
+      }
+      // déšť shora (začíná nad obrazovkou, každý kousek jinak vysoko)
+      for (let i = 0; i < 140; i++) pridej(nahoda(0, W), nahoda(-H, -20), nahoda(-2, 2), nahoda(1, 4));
+
+      const DELKA = 5000;
+      const start = performance.now();
+      let minule = start;
+      const krok = ted => {
+        const dt = Math.min(2, (ted - minule) / 16.7);   // stejná rychlost i při jiném počtu snímků
+        minule = ted;
+        const uplynulo = ted - start;
+        ctx.clearRect(0, 0, W, H);
+        ctx.globalAlpha = uplynulo > DELKA - 1000 ? Math.max(0, (DELKA - uplynulo) / 1000) : 1;   // poslední sekundu mizí
+        for (const k of kousky) {
+          k.vy += .35 * dt;               // gravitace
+          k.vx *= Math.pow(.985, dt);     // odpor vzduchu
+          k.vy = Math.min(k.vy, 6);       // padají pomalu jako papírky
+          k.kmit += .1 * dt;
+          k.x += (k.vx + Math.sin(k.kmit) * 1.2) * dt;
+          k.y += k.vy * dt;
+          k.uhel += k.toceni * dt;
+          if (k.y > H + 30) continue;
+          ctx.save();
+          ctx.translate(k.x, k.y);
+          ctx.rotate(k.uhel);
+          ctx.fillStyle = k.barva;
+          if (k.kulaty) {
+            ctx.beginPath();
+            ctx.arc(0, 0, k.sirka / 2, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.scale(1, Math.cos(k.kmit));   // papírek se otáčí -> chvíli je vidět úzký
+            ctx.fillRect(-k.sirka / 2, -k.vyska / 2, k.sirka, k.vyska);
+          }
+          ctx.restore();
+        }
+        if (uplynulo < DELKA) konfetyAnimace = requestAnimationFrame(krok);
+        else zastavKonfety();
+      };
+      konfetyAnimace = requestAnimationFrame(krok);
+    }
+    function zastavKonfety() {
+      cancelAnimationFrame(konfetyAnimace);
+      konfetyAnimace = null;
+      const platno = document.getElementById("konfety");
+      if (platno) platno.remove();
+    }
+
+    // žebříček: kdo vyhrál a pořadí všech hráčů (stejně bodů = stejné místo)
+    function vytvorZebricek() {
+      const poradi = [...hraci].sort((a, b) => b.body - a.body);
+      const misto = h => 1 + hraci.filter(x => x.body > h.body).length;
+      const z = document.createElement("div");
+      z.className = "zebricek";
+      const vitezove = poradi.filter(h => misto(h) === 1);
+      const nadpis = document.createElement("div");
+      nadpis.className = "zebricek-vitez";
+      nadpis.textContent = vitezove.length > 1
+        ? "🏆 Remíza: " + vitezove.map(h => h.jmeno).join(", ")
+        : "🏆 Vítěz: " + vitezove[0].jmeno;
+      z.appendChild(nadpis);
+      const MEDAILE = ["🥇", "🥈", "🥉"];
+      poradi.forEach((h, i) => {
+        const m = misto(h);
+        const r = document.createElement("div");
+        r.className = "zebricek-radek misto-" + m + (h.ja ? " ja" : "");
+        r.style.animationDelay = (0.15 + i * 0.12) + "s";   // řádky naskakují jeden po druhém
+        const cislo = document.createElement("div");
+        cislo.className = "zebricek-misto";
+        cislo.textContent = MEDAILE[m - 1] || m + ".";
+        const avatar = document.createElement("div");
+        avatar.className = "hrac-avatar";
+        avatar.innerHTML = postavaSVG(POSTAVY[h.postava]);
+        const jmeno = document.createElement("div");
+        jmeno.className = "zebricek-jmeno";
+        jmeno.textContent = h.jmeno;
+        const body = document.createElement("div");
+        body.className = "zebricek-body";
+        body.textContent = h.body + " b.";
+        r.append(cislo, avatar, jmeno, body);
+        z.appendChild(r);
+      });
+      return z;
+    }
+
+    // po vypršení času je otázka špatně: odpovědi se zamknou a ztlumí
+    function casVyprsel() {
+      if (hraHotovo) return;
+      konecOtazky();
+      // kdo vůbec neodpověděl, dostane za špatně
+      if (!hracOdpovedel) pridejBody(hraci[0], BODY_SPATNE);
+      casomiraEl.classList.add("vyprselo");
+      casomiraText.textContent = "⏱ Čas vypršel – špatně";
+      hraOdpovediEl.querySelectorAll("button.odpoved, .dilek").forEach(b => b.classList.add("ztlumena"));
+      const hotovo = hraOdpovediEl.querySelector(".hra-hotovo");
+      if (hotovo) hotovo.disabled = true;
+      const pole = hraOdpovediEl.querySelector("input.odpoved");
+      if (pole) {
+        pole.readOnly = true;
+        ukazOdznak(pole.parentElement, false);
+      }
+    }
+
+    // ukáže otázku hraIndex podle jejího typu
+    function ukazOtazkuHry() {
+      zastavCasomiru();
+      zastavNpc();
+      hraHotovo = false;
+      hracOdpovedel = false;
+      casomiraEl.hidden = true;
+      hraOdpovediEl.innerHTML = "";
+      hraOdpovediEl.className = "editor-odpovedi";
+      const o = hraOtazky[hraIndex];
+      if (!o) {
+        hraOtazkaEl.textContent = "Tenhle projekt nemá žádné otázky.";
+        return;
+      }
+      const typ = TYPY[o.typ];
+      hraOtazkaEl.textContent = o.otazka;
+
+      // otázky s odpovědí mají odpočet (text je jen k přečtení, ten odpočet nemá)
+      if (!typ.poznamka) {
+        spustCasomiru(o.cas || VYCHOZI_CAS);
+        spustNpc(o);
+      }
+
+      // „Text“: nadpis a pod ním poznámka
+      if (typ.poznamka) {
+        hraOdpovediEl.classList.add("s-poznamkou");
+        const p = document.createElement("div");
+        p.className = "hra-poznamka";
+        p.textContent = o.poznamka;
+        // text nemá odpověď, takže se dál jde tlačítkem
+        const dale = document.createElement("button");
+        dale.className = "tlacitko hra-dale";
+        dale.textContent = hraIndex + 1 < hraOtazky.length ? "Dále" : "Dokončit";
+        dale.addEventListener("click", dalsiOtazka);
+        hraOdpovediEl.append(p, dale);
+        return;
+      }
+
+      hraOdpovediEl.classList.add("pocet-" + typ.barvy.length);
+      hraHotovo = false;   // po správné odpovědi nebo po vypršení času už se nedá odpovídat
+
+      // „Otázkový text“: hráč odpověď napíše a zmáčkne „Hotovo“ (nebo Enter)
+      if (o.typ === "ot") {
+        const bunka = document.createElement("div");
+        bunka.className = "bunka";
+        const pole = document.createElement("input");
+        pole.className = "odpoved fialova";
+        pole.type = "text";
+        pole.maxLength = 60;
+        pole.placeholder = "Napiš odpověď";
+        pole.autocomplete = "off";
+        // „Hotovo“ se ukáže, až je něco napsané; zkontroluje odpověď
+        const hotovo = document.createElement("button");
+        hotovo.className = "tlacitko hra-dale hra-hotovo";
+        hotovo.textContent = "Hotovo";
+        hotovo.style.visibility = "hidden";
+        pole.addEventListener("input", () => {
+          if (!hraHotovo) hotovo.style.visibility = pole.value.trim() === "" ? "hidden" : "visible";
+        });
+        const zkontroluj = () => {
+          if (hraHotovo || pole.value.trim() === "") return;
+          hotovo.disabled = true;
+          // nezáleží na velkých/malých písmenech, mezerách navíc, háčcích a čárkách ani na i/y
+          const uprav = t => (t || "")
+            .trim()
+            .replace(/\s+/g, " ")
+            .toLowerCase()
+            .normalize("NFD").replace(/[\u0300-\u036f]/g, "")   // háčky a čárky pryč (č -> c, á -> a, ů -> u)
+            .replace(/y/g, "i");                                  // tvrdé y = měkké i
+          hracOdpovedel = true;
+          pole.readOnly = true;
+          konecOtazky();
+          if (uprav(pole.value) === uprav(o.odpovedi[0])) {
+            ukazOdznak(bunka, true);
+            pridejBody(hraci[0], BODY_SPRAVNE);
+          } else {
+            ukazOdznak(bunka, false);
+            zatres(pole);
+            pridejBody(hraci[0], BODY_SPATNE);
+          }
+        };
+        hotovo.addEventListener("click", zkontroluj);
+        pole.addEventListener("keydown", e => { if (e.key === "Enter") zkontroluj(); });
+        bunka.appendChild(pole);
+        hraOdpovediEl.append(bunka, hotovo);
+        setTimeout(() => pole.focus(), 450);
+        return;
+      }
+
+      // „Skládačka“: slova se zamíchají a hráč je přetáhne do správného pořadí
+      if (o.typ === "sk") {
+        ukazSkladacku(o, typ);
+        return;
+      }
+
+      // „4 otázky“ a „Pravda nebo lež“: barevná tlačítka s odpověďmi
+      typ.barvy.forEach((barva, i) => {
+        const b = document.createElement("button");
+        b.className = "odpoved " + barva;
+        b.textContent = o.odpovedi[i];
+        b.addEventListener("click", () => {
+          if (hraHotovo) return;
+          hracOdpovedel = true;
+          // odpovídá se jednou: ostatní odpovědi se ztlumí a po chvilce přijde další otázka
+          konecOtazky();
+          hraOdpovediEl.querySelectorAll(".odpoved").forEach(x => { if (x !== b) x.classList.add("ztlumena"); });
+          if (i === o.spravna) {
+            // správně: zelená fajfka, +100 bodů
+            ukazOdznak(b, true);
+            pridejBody(hraci[0], BODY_SPRAVNE);
+          } else {
+            // špatně: odpověď se zatřese a dostane červený křížek, −25 bodů
+            ukazOdznak(b, false);
+            zatres(b);
+            pridejBody(hraci[0], BODY_SPATNE);
+          }
+        });
+        hraOdpovediEl.appendChild(b);
+      });
+    }
+
+    // ----- skládačka ve hře -----
+    // správné pořadí = jak jsou slova napsaná v editoru (prázdná se vynechají)
+    function ukazSkladacku(o, typ) {
+      hraOdpovediEl.className = "editor-odpovedi skladacka-hra";
+      const spravne = o.odpovedi.filter(t => (t || "").trim() !== "");
+      // zamíchat (a když náhodou vyjde správné pořadí, zamíchat znovu)
+      const zamichana = [...spravne];
+      for (let pokus = 0; pokus < 20; pokus++) {
+        for (let i = zamichana.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [zamichana[i], zamichana[j]] = [zamichana[j], zamichana[i]];
+        }
+        if (zamichana.some((t, i) => t !== spravne[i])) break;
+      }
+
+      const dilky = document.createElement("div");
+      dilky.className = "skladacka-dilky";
+      dilky.style.gridTemplateRows = `repeat(${Math.max(1, zamichana.length)}, minmax(0, 1fr))`;
+      zamichana.forEach((text, i) => {
+        const d = document.createElement("div");
+        // barva podle zamíchaného pořadí, takže nenapoví, které slovo je první
+        d.className = "odpoved dilek " + typ.barvy[i % typ.barvy.length];
+        d.textContent = text;
+        d.dataset.slovo = text;
+        d.addEventListener("pointerdown", e => zacniTahnout(e, d, dilky));
+        dilky.appendChild(d);
+      });
+
+      // „Hotovo“: zkontroluje pořadí; každý dílek dostane fajfku / křížek, body jen když je všechno správně
+      const hotovo = document.createElement("button");
+      hotovo.className = "tlacitko hra-dale hra-hotovo";
+      hotovo.textContent = "Hotovo";
+      hotovo.addEventListener("click", () => {
+        if (hraHotovo) return;
+        hracOdpovedel = true;
+        hotovo.disabled = true;
+        konecOtazky();
+        let vseSpravne = true;
+        [...dilky.children].forEach((d, i) => {
+          const ok = d.dataset.slovo === spravne[i];
+          if (!ok) vseSpravne = false;
+          ukazOdznak(d, ok);
+        });
+        if (vseSpravne) {
+          pridejBody(hraci[0], BODY_SPRAVNE);
+        } else {
+          zatres(dilky);
+          pridejBody(hraci[0], BODY_SPATNE);
+        }
+      });
+      hraOdpovediEl.append(dilky, hotovo);
+    }
+
+    // přetahování dílku: jede za myší / prstem, ostatní dílky mu uhýbají
+    function zacniTahnout(e, d, dilky) {
+      if (hraHotovo || e.button > 0) return;
+      e.preventDefault();
+      try { d.setPointerCapture(e.pointerId); } catch (_) { /* bez zachycení to jde taky, jen hůř při rychlém tahu */ }
+      d.classList.add("tazeny");
+      d.style.transition = "none";
+      const startY = e.clientY;
+      const startTop = d.offsetTop;
+
+      const posun = ev => {
+        if (hraHotovo) return pust();
+        // kam dílek patří: před první dílek, jehož půlku má prst nad sebou
+        const horniOkraj = dilky.getBoundingClientRect().top;
+        let pred = null;
+        for (const x of dilky.children) {
+          if (x === d) continue;
+          if (ev.clientY < horniOkraj + x.offsetTop + x.offsetHeight / 2) { pred = x; break; }
+        }
+        if (pred !== d.nextElementSibling) {
+          // ostatní dílky se plynule posunou na nové místo
+          const predtim = new Map([...dilky.children].map(x => [x, x.offsetTop]));
+          dilky.insertBefore(d, pred);
+          for (const x of dilky.children) {
+            const dy = predtim.get(x) - x.offsetTop;
+            if (x === d || !dy) continue;
+            x.style.transition = "none";
+            x.style.transform = `translateY(${dy}px)`;
+            void x.offsetHeight;   // prohlížeč si zapamatuje starou polohu, pak dílek dojede na novou
+            x.style.transition = "transform .15s";
+            x.style.transform = "";
+          }
+        }
+        d.style.transform = `translateY(${ev.clientY - startY - (d.offsetTop - startTop)}px)`;
+      };
+      const pust = () => {
+        d.classList.remove("tazeny");
+        d.style.transition = "transform .15s";
+        d.style.transform = "";
+        d.removeEventListener("pointermove", posun);
+        d.removeEventListener("pointerup", pust);
+        d.removeEventListener("pointercancel", pust);
+      };
+      d.addEventListener("pointermove", posun);
+      d.addEventListener("pointerup", pust);
+      d.addEventListener("pointercancel", pust);
+    }
+
+    // kolečko vpravo nahoře: zelená fajfka = správně, červený křížek = špatně
+    function ukazOdznak(kam, spravne) {
+      let z = kam.querySelector(".odznak");
+      if (!z) {
+        z = document.createElement("span");
+        z.className = "odznak";
+        kam.appendChild(z);
+      }
+      z.classList.toggle("ano", spravne);
+      z.classList.toggle("ne", !spravne);
+      z.textContent = spravne ? "✓" : "✕";
+    }
+
+    // zatřesení (spustí animaci znovu i při opakovaném kliknutí)
+    function zatres(el) {
+      el.classList.remove("tres");
+      void el.offsetWidth;
+      el.classList.add("tres");
+    }
+
+    // „Zahrát si“ -> ukáže se první otázka projektu
+    document.getElementById("akce-zahrat").addEventListener("click", () => {
+      const pr = projektAkce;
+      if (!pr) return;
+      zavriAkce();
+      zavriProjekty();
+      prejdi(() => {
+        document.getElementById("menu").style.display = "none";
+        document.getElementById("dilna").style.display = "none";
+        hraOtazky = JSON.parse(JSON.stringify(pr.otazky || [])).filter(o => TYPY[o.typ]);
+        hraIndex = 0;
+        document.getElementById("hra").hidden = false;
+        pripravHrace();
+        ukazOtazkuHry();
+      });
+    });
+
+    // „Upravit“ -> projekt se otevře v editoru, „Uložit“ pak přepíše tenhle projekt
+    document.getElementById("akce-upravit").addEventListener("click", () => {
+      const pr = projektAkce;
+      if (!pr) return;
+      zavriAkce();
+      zavriProjekty();
+      prejdi(() => {
+        document.getElementById("menu").style.display = "none";
+        document.getElementById("dilna").style.display = "none";
+        poleProjekt.value = pr.nazev || "";
+        idProjektu = pr.id;
+        otazky.length = 0;
+        JSON.parse(JSON.stringify(pr.otazky || []))
+          .filter(o => TYPY[o.typ])
+          .forEach(o => otazky.push(o));
+        oznacenoVListe = false;
+        document.getElementById("tvorba").hidden = false;
+        if (otazky.length > 0) {
+          aktualni = 0;
+          nactiDoEditoru();
+          panelIkony.hidden = true;
+          editor4.hidden = false;
+        } else {
+          aktualni = -1;
+          panelIkony.hidden = false;
+          editor4.hidden = true;
+        }
+        vykresliListu();
+      });
+    });
+
+    addEventListener("keydown", e => {
+      if (e.key !== "Escape") return;
+      // Esc zavře nejdřív mini tabulku, pak seznam projektů
+      if (tabulkaAkce.classList.contains("otevreno")) zavriAkce();
+      else if (tabulkaProjekty.classList.contains("otevreno")) zavriProjekty();
+    });
+
+    // plusko -> výběr typu otázky
+    document.getElementById("e4-plus").addEventListener("click", () => {
+      panelIkony.hidden = false;
+    });
+
+    document.getElementById("btn-character").addEventListener("click", otevriPostavu);
+    document.getElementById("postava-zavrit").addEventListener("click", zavriPostavu);
+    addEventListener("keydown", e => {
+      if (e.key === "Escape" && tabulkaPostava.classList.contains("otevreno")) zavriPostavu();
+      // výběr typu otevřený pluskem jde zavřít Escem (jen když už nějaká otázka existuje)
+      if (e.key === "Escape" && !panelIkony.hidden && otazky.length > 0) panelIkony.hidden = true;
+    });
+    // ===================== ZVUKY A HUDBA =====================
+    // všechno se generuje přímo v prohlížeči (Web Audio), žádné soubory
+    // prohlížeč pustí zvuk až po prvním kliknutí / klávese, proto se zvuk „odemyká“ až potom
+    let audioCtx = null;
+    let vypinacHudby, hlasitostZvuku, hlasitostHudby;
+
+    // ----- vypnutí hudby (jen hudba, zvuky tlačítek zůstávají; pamatuje si to i po zavření stránky) -----
+    const KLIC_HUDBA = "qs-creator.hudba";
+    let hudbaZapnuta = localStorage.getItem(KLIC_HUDBA) !== "vypnuto";
+    const tlacitkoHudba = document.getElementById("btn-hudba");
+    function ukazStavHudby() {
+      tlacitkoHudba.classList.toggle("vypnuto", !hudbaZapnuta);
+      const popis = hudbaZapnuta ? "Vypnout hudbu" : "Zapnout hudbu";
+      tlacitkoHudba.setAttribute("aria-label", popis);
+      tlacitkoHudba.title = popis;
+    }
+    ukazStavHudby();
+    tlacitkoHudba.addEventListener("click", () => {
+      hudbaZapnuta = !hudbaZapnuta;
+      localStorage.setItem(KLIC_HUDBA, hudbaZapnuta ? "zapnuto" : "vypnuto");
+      ukazStavHudby();
+      if (vypinacHudby) {
+        const t = audioCtx.currentTime;
+        vypinacHudby.gain.cancelScheduledValues(t);
+        vypinacHudby.gain.setTargetAtTime(hudbaZapnuta ? 1 : 0, t, .03);   // bez lupnutí
+      }
+    });
+
+    function odemkniZvuk() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        vypinacHudby = audioCtx.createGain();
+        vypinacHudby.gain.value = hudbaZapnuta ? 1 : 0;
+        vypinacHudby.connect(audioCtx.destination);
+        hlasitostZvuku = audioCtx.createGain();
+        hlasitostZvuku.gain.value = .5;
+        hlasitostZvuku.connect(audioCtx.destination);
+        hlasitostHudby = audioCtx.createGain();
+        hlasitostHudby.gain.value = 0;
+        hlasitostHudby.connect(vypinacHudby);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      aktualizujHudbu();
+    }
+    addEventListener("pointerdown", odemkniZvuk, true);
+    addEventListener("keydown", odemkniZvuk, true);
+
+    // jeden krátký tón: typ vlny, frekvence od–do (sklouzne), délka, hlasitost
+    function ton(cil, kdy, typ, odHz, doHz, delka, hlasitost) {
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = typ;
+      osc.frequency.setValueAtTime(odHz, kdy);
+      if (doHz !== odHz) osc.frequency.exponentialRampToValueAtTime(doHz, kdy + delka);
+      g.gain.setValueAtTime(0, kdy);
+      g.gain.linearRampToValueAtTime(hlasitost, kdy + .005);
+      g.gain.exponentialRampToValueAtTime(.0001, kdy + delka);
+      osc.connect(g).connect(cil);
+      osc.start(kdy);
+      osc.stop(kdy + delka + .02);
+    }
+
+    // ----- zvuky tlačítek -----
+    // kliknutí: krátké „puk“
+    addEventListener("click", e => {
+      if (!audioCtx || !e.target.closest || !e.target.closest("button")) return;
+      // odpovědi ve hře mají místo „puk“ zvuk správně / špatně
+      if (e.target.closest("#hra-odpovedi button.odpoved, .hra-hotovo")) return;
+      const t = audioCtx.currentTime;
+      ton(hlasitostZvuku, t, "square", 880, 440, .08, .18);
+      ton(hlasitostZvuku, t, "sine", 1320, 660, .06, .12);
+    }, true);
+
+    // najetí myší: tichoučké cinknutí
+    let posledniNajeti = 0;
+    addEventListener("pointerover", e => {
+      if (!audioCtx || e.pointerType !== "mouse" || !e.target.closest) return;
+      const b = e.target.closest("button");
+      if (!b || b.disabled) return;
+      if (e.relatedTarget && b.contains(e.relatedTarget)) return;   // pohyb uvnitř stejného tlačítka
+      const t = audioCtx.currentTime;
+      if (t - posledniNajeti < .05) return;
+      posledniNajeti = t;
+      ton(hlasitostZvuku, t, "sine", 1500, 1700, .05, .06);
+    });
+
+    // ----- zvuky ve hře -----
+    // správná odpověď: veselé „ding-ding-ding“ nahoru
+    function zvukSpravne() {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      [1047, 1319, 1568].forEach((f, i) => {
+        ton(hlasitostZvuku, t + i * .08, "triangle", f, f, .3, .28);
+        ton(hlasitostZvuku, t + i * .08, "sine", f * 2, f * 2, .15, .08);
+      });
+    }
+
+    // špatná odpověď: „ó-ou“ dolů a bzučení
+    function zvukSpatne() {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      ton(hlasitostZvuku, t, "square", 392, 370, .18, .16);
+      ton(hlasitostZvuku, t + .2, "square", 294, 220, .35, .16);
+      ton(hlasitostZvuku, t + .2, "sawtooth", 147, 110, .35, .12);
+    }
+
+    // vítězství na konci hry: fanfára (hudba se na chvilku ztiší)
+    function zvukVitezstvi() {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      if (hudbaHraje) {
+        const g = hlasitostHudby.gain;
+        g.cancelScheduledValues(t);
+        g.setValueAtTime(g.value, t);
+        g.linearRampToValueAtTime(skladba.hlasitost * .2, t + .15);
+        g.setValueAtTime(skladba.hlasitost * .2, t + 2.4);
+        g.linearRampToValueAtTime(skladba.hlasitost, t + 3.2);
+      }
+      // ta-ta-ta-tááá: C E G a dlouhé C s akordem
+      [[523, 0], [659, .13], [784, .26]].forEach(([f, kdy]) => {
+        ton(hlasitostZvuku, t + kdy, "square", f, f, .14, .18);
+        ton(hlasitostZvuku, t + kdy, "triangle", f, f, .14, .25);
+      });
+      [1047, 784, 659, 523].forEach(f => {
+        ton(hlasitostZvuku, t + .42, "square", f, f, 1.4, .09);
+        ton(hlasitostZvuku, t + .42, "triangle", f, f, 1.6, .16);
+      });
+      // činel
+      const delka = 1.2;
+      const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * delka, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+      const filtr = audioCtx.createBiquadFilter();
+      filtr.type = "highpass";
+      filtr.frequency.value = 5000;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(.18, t + .42);
+      g.gain.exponentialRampToValueAtTime(.0001, t + .42 + delka);
+      src.connect(filtr).connect(g).connect(hlasitostZvuku);
+      src.start(t + .42);
+    }
+
+    // ----- hudba: vlastní melodie, smyčky po 8 taktech -----
+    const _ = null;   // pauza
+    const hz = midi => 440 * Math.pow(2, (midi - 69) / 12);
+    const SKLADBY = {
+      // menu: veselá, klidnější (C–Am–F–G)
+      menu: {
+        tempo: 132, hlasitost: .16, vlna: "square", basaOsminy: false,
+        melodie: [
+          76, 79, 84, 79, 76, 79, 81, 79,
+          76, _,  72, 76, 81, 79, 76, _,
+          77, 81, 84, 81, 77, 81, 79, 77,
+          74, 79, 83, 79, 74, _,  79, _,
+          84, 83, 84, 79, 76, 79, 84, _,
+          81, 79, 81, 76, 72, 76, 81, _,
+          77, 79, 81, 84, 86, 84, 81, 77,
+          79, _,  83, _,  86, 83, 79, _,
+        ],
+        basy: [48, 45, 41, 43, 48, 45, 41, 43],   // základní tón každého taktu
+      },
+      // hra: rychlejší a „šlapavá“, basa na každou osminu, trochu tišší, aby nerušila (F–Dm–B–C)
+      hra: {
+        tempo: 150, hlasitost: .12, vlna: "triangle", basaOsminy: true,
+        melodie: [
+          77, _,  81, _,  84, 81, 77, 81,
+          74, _,  77, _,  81, 77, 74, 77,
+          82, 81, 79, 77, 79, 81, 82, _,
+          84, _,  79, _,  76, 79, 84, _,
+          84, 86, 84, 81, 77, 81, 84, 81,
+          86, 84, 81, 77, 74, 77, 81, 77,
+          82, _,  86, _,  82, 81, 79, 77,
+          76, 79, 84, 79, 76, _,  72, _,
+        ],
+        basy: [41, 38, 46, 48, 41, 38, 46, 48],
+      },
+    };
+    let skladba = SKLADBY.menu;
+    const osmina = () => 60 / skladba.tempo / 2;   // délka osminové noty v sekundách
+
+    let hudbaHraje = false;
+    let hudbaKrok = 0;          // která osmina je na řadě
+    let hudbaDalsi = 0;         // kdy (v čase audioCtx) zazní
+    let hudbaPlanovac = null;
+    let sumBuffer = null;       // šum na činel
+
+    function cinel(kdy) {
+      if (!sumBuffer) {
+        sumBuffer = audioCtx.createBuffer(1, audioCtx.sampleRate * .1, audioCtx.sampleRate);
+        const d = sumBuffer.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const src = audioCtx.createBufferSource();
+      src.buffer = sumBuffer;
+      const filtr = audioCtx.createBiquadFilter();
+      filtr.type = "highpass";
+      filtr.frequency.value = 7000;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(.25, kdy);
+      g.gain.exponentialRampToValueAtTime(.0001, kdy + .05);
+      src.connect(filtr).connect(g).connect(hlasitostHudby);
+      src.start(kdy);
+      src.stop(kdy + .1);
+    }
+
+    function naplanujOsminu(krok, kdy) {
+      const sk = skladba, o = osmina();
+      const takt = Math.floor(krok / 8) % 8;
+      const vTaktu = krok % 8;
+      const nota = sk.melodie[krok % sk.melodie.length];
+      if (nota !== null) {
+        ton(hlasitostHudby, kdy, sk.vlna, hz(nota), hz(nota), o * .9, sk.vlna === "square" ? .22 : .4);
+        ton(hlasitostHudby, kdy, sk.vlna === "square" ? "triangle" : "square", hz(nota + 12), hz(nota + 12), o * .6, .06);   // jiskra o oktávu výš
+      }
+      if (sk.basaOsminy) {
+        // basa na každou osminu, střídá základní tón a oktávu
+        const b = sk.basy[takt] + (vTaktu % 2 === 1 ? 12 : 0);
+        ton(hlasitostHudby, kdy, "triangle", hz(b), hz(b), o * .9, .45);
+      } else if (vTaktu % 2 === 0) {
+        // basa na každou čtvrtku, skáče o oktávu
+        const b = sk.basy[takt] + (vTaktu % 4 === 2 ? 12 : 0);
+        ton(hlasitostHudby, kdy, "triangle", hz(b), hz(b), o * 1.8, .5);
+      }
+      // buben na 1 a 3, činel na každou „a“
+      if (vTaktu === 0 || vTaktu === 4) ton(hlasitostHudby, kdy, "sine", 150, 45, .15, .7);
+      if (vTaktu % 2 === 1) cinel(kdy);
+    }
+
+    function spustHudbu(nova) {
+      if (hudbaHraje && skladba === nova) return;
+      if (hudbaHraje) clearInterval(hudbaPlanovac);   // přepnutí na jinou skladbu
+      skladba = nova;
+      hudbaHraje = true;
+      hudbaKrok = 0;
+      hudbaDalsi = audioCtx.currentTime + .1;
+      const g = hlasitostHudby.gain;
+      g.cancelScheduledValues(audioCtx.currentTime);
+      g.setValueAtTime(g.value, audioCtx.currentTime);
+      g.linearRampToValueAtTime(skladba.hlasitost, audioCtx.currentTime + .6);
+      // plánuje noty kousek dopředu, aby hudba nezadrhávala
+      hudbaPlanovac = setInterval(() => {
+        while (hudbaDalsi < audioCtx.currentTime + .15) {
+          naplanujOsminu(hudbaKrok, hudbaDalsi);
+          hudbaKrok++;
+          hudbaDalsi += osmina();
+        }
+      }, 25);
+    }
+
+    function zastavHudbu() {
+      if (!hudbaHraje) return;
+      hudbaHraje = false;
+      clearInterval(hudbaPlanovac);
+      const g = hlasitostHudby.gain;
+      g.cancelScheduledValues(audioCtx.currentTime);
+      g.setValueAtTime(g.value, audioCtx.currentTime);
+      g.linearRampToValueAtTime(0, audioCtx.currentTime + .4);   // ztiší se (už naplánované noty dozní potichu)
+    }
+
+    // hudba hraje v menu a ve hře (každá má svou skladbu); v tvorbě otázek je ticho
+    const menuEl = document.getElementById("menu");
+    const hraEl = document.getElementById("hra");
+    function aktualizujHudbu() {
+      const vMenu = menuEl.style.display !== "none";
+      const veHre = !hraEl.hidden;
+      tlacitkoHudba.hidden = !vMenu && !veHre;   // tlačítko hudby je tam, kde hraje hudba
+      if (!audioCtx) return;
+      if (vMenu) spustHudbu(SKLADBY.menu);
+      else if (veHre) spustHudbu(SKLADBY.hra);
+      else zastavHudbu();
+    }
+    new MutationObserver(aktualizujHudbu).observe(menuEl, { attributes: true, attributeFilter: ["style"] });
+    new MutationObserver(aktualizujHudbu).observe(hraEl, { attributes: true, attributeFilter: ["hidden"] });
+    aktualizujHudbu();
+  </script>
+
+</body>
+</html>
